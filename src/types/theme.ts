@@ -1,12 +1,13 @@
 export interface ThemeColors {
   primary: string;
-  primaryDark: string;
   background: string;
-  surface: string;
   text: string;
-  textSecondary: string;
-  border: string;
-  shadow: string;
+  white: string;
+  darkBlue: string;
+  gray: string;
+  lightGray: string;
+  green: string;
+  red: string;
 }
 
 export interface Theme {
