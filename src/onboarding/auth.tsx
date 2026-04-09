@@ -69,7 +69,7 @@ export default function AuthScreen({ onOnboardingComplete, onBack }: { onOnboard
           <View style={styles.logoWrapper}>
             <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
-          <Text style={[styles.brandName, { color: colors.text }]}>InterviewForge</Text>
+          <Text style={[styles.brandName, { color: colors.text }]}>LevelUP</Text>
           <Text style={styles.tagline}>Elevate your technical prowess.</Text>
         </View>
 

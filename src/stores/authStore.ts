@@ -1,7 +1,9 @@
 import { create } from 'zustand';
 import { supabase } from '../services/supabase';
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
+
 import { Session, User } from '@supabase/supabase-js';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -34,34 +36,64 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   signInWithGoogle: async () => {
     set({ isLoading: true });
     try {
-      const redirectTo = Linking.createURL('/auth/callback');
-      console.log('Redirecting to:', redirectTo);
+      const redirectTo = Linking.createURL('auth/callback');
+      console.log('📍 AUTH: Initiating Google Sign-In');
+      console.log('🔗 AUTH: Redirect URL set to:', redirectTo);
       
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
           redirectTo,
-          skipBrowserRedirect: true,
+          skipBrowserRedirect: Platform.OS !== 'web',
         },
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('❌ AUTH: Supabase Auth Error:', error.message);
+        throw error;
+      }
 
+      console.log('🌐 AUTH: Opening Web Browser for OAuth...');
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      console.log('📥 AUTH: Browser result type:', result.type);
       
       if (result.type === 'success' && result.url) {
-        const { queryParams } = Linking.parse(result.url);
+        console.log('📥 AUTH: Success URL received:', result.url);
         
-        // Handle token from URL if returned directly
-        if (queryParams?.access_token && queryParams?.refresh_token) {
-          await supabase.auth.setSession({
-            access_token: queryParams.access_token as string,
-            refresh_token: queryParams.refresh_token as string,
+        // Supabase returns tokens in the hash (#) for OAuth
+        const { queryParams, path } = Linking.parse(result.url);
+        
+        // Sometimes tokens are in the query (?) or the hash (#)
+        // Linking.parse may put hash fragments in the URL itself or queryParams depending on platform
+        const extractParam = (url: string, param: string) => {
+          const regex = new RegExp(`[#?&]${param}=([^&]*)`);
+          const match = url.match(regex);
+          return match ? match[1] : null;
+        };
+
+        const accessToken = queryParams?.access_token as string || extractParam(result.url, 'access_token');
+        const refreshToken = queryParams?.refresh_token as string || extractParam(result.url, 'refresh_token');
+
+        if (accessToken && refreshToken) {
+          console.log('🔑 AUTH: Tokens extracted, setting session...');
+          const { error: sessionError } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
           });
+          
+          if (sessionError) {
+            console.error('❌ AUTH: Session Setup Error:', sessionError.message);
+          } else {
+            console.log('✅ AUTH: Session successfully established!');
+          }
+        } else {
+          console.warn('⚠️ AUTH: Redirect success but no tokens found in URL.');
         }
+      } else if (result.type === 'cancel') {
+        console.log('⏹️ AUTH: User canceled the sign-in flow.');
       }
     } catch (error) {
-      console.error('Error signing in with Google:', error);
+      console.error('🔥 AUTH: Fatal Error during Google Sign-In:', error);
     } finally {
       set({ isLoading: false });
     }

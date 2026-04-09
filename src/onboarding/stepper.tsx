@@ -144,8 +144,6 @@ export default function StepperScreen({ onComplete, onBack }: StepperScreenProps
   const handleBack = () => {
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
-    } else if (onBack) {
-      onBack();
     }
   };
 
@@ -315,19 +313,20 @@ export default function StepperScreen({ onComplete, onBack }: StepperScreenProps
                       const isFutureDay = isCurrentYearAndMonth && day > currentDate.day;
                       const isDisabled = !isValidDay || isFutureDay;
                       return (
-                        <TouchableOpacity
-                          key={day}
-                          style={[
-                            styles.dayButton,
-                            { backgroundColor: colors.lightGray, borderColor: 'rgba(255,255,255,0.05)' },
-                            selectedDay === day.toString() && { backgroundColor: colors.primary, borderColor: colors.primary },
-                            isDisabled && { opacity: 0.2 }
-                          ]}
-                          onPress={() => !isDisabled && handleDaySelect(day)}
-                          disabled={isDisabled}
-                        >
-                          <Text style={[styles.dayButtonText, { color: colors.text }, selectedDay === day.toString() && { color: '#000000', fontWeight: '800' }]}>{day}</Text>
-                        </TouchableOpacity>
+                        <View key={day} style={styles.dayButtonContainer}>
+                          <TouchableOpacity
+                            style={[
+                              styles.dayButton,
+                              { backgroundColor: colors.lightGray, borderColor: 'rgba(255,255,255,0.05)' },
+                              selectedDay === day.toString() && { backgroundColor: colors.primary, borderColor: colors.primary },
+                              isDisabled && { opacity: 0.2 }
+                            ]}
+                            onPress={() => !isDisabled && handleDaySelect(day)}
+                            disabled={isDisabled}
+                          >
+                            <Text style={[styles.dayButtonText, { color: colors.text }, selectedDay === day.toString() && { color: '#000000', fontWeight: '800' }]}>{day}</Text>
+                          </TouchableOpacity>
+                        </View>
                       );
                     })}
                   </View>
@@ -400,7 +399,7 @@ export default function StepperScreen({ onComplete, onBack }: StepperScreenProps
 
       <View style={[styles.bottomSection, { borderTopColor: 'rgba(255,255,255,0.05)' }]}>
         <View style={styles.buttonContainer}>
-          {(currentStep > 1 || onBack) && (
+          {currentStep > 1 && (
             <TouchableOpacity
               style={[styles.backButton, { backgroundColor: colors.lightGray }]}
               onPress={handleBack}
@@ -412,7 +411,7 @@ export default function StepperScreen({ onComplete, onBack }: StepperScreenProps
           <TouchableOpacity
             style={[
               styles.nextButton,
-              { backgroundColor: colors.primary, width: currentStep > 1 ? '68%' : '100%', opacity: canProceed() ? 1 : 0.5 }
+              { backgroundColor: colors.primary, opacity: canProceed() ? 1 : 0.5 }
             ]}
             onPress={handleNext}
             disabled={!canProceed()}
@@ -550,7 +549,6 @@ const styles = StyleSheet.create({
   dayGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
   },
   yearButton: {
     width: '23%',
@@ -568,8 +566,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  dayButtonContainer: {
+    width: '20%',
+    padding: 4,
+  },
   dayButton: {
-    width: '18%',
     height: 48,
     borderRadius: 12,
     borderWidth: 1,
@@ -616,8 +617,8 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
   },
   backButton: {
     width: '28%',
@@ -631,6 +632,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   nextButton: {
+    flex: 1,
     height: 56,
     borderRadius: 16,
     alignItems: 'center',

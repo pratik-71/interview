@@ -13,6 +13,7 @@ import {
   Image,
   Modal,
   TextInput,
+  Linking,
 } from 'react-native';
 import { useColors } from '../stores/themeStore';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -45,18 +46,25 @@ const predefinedRoles = [
 
 export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const colors = useColors();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [recommendedJobs, setRecommendedJobs] = useState<Job[]>([]);
   const [statsSummary, setStatsSummary] = useState<any>(null);
 
-  // Role Selection State
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [roleModalVisible, setRoleModalVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedExperience, setSelectedExperience] = useState<string | null>(null);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [expModalVisible, setExpModalVisible] = useState(false);
+
+  const experienceLevels = ['0-1 Years (Entry Level)', '1-3 Years (Junior)', '3-5 Years (Mid-Level)', '5+ Years (Senior)'];
 
   useEffect(() => {
-    loadJobMarket();
-  }, [selectedRole]); // Re-run when selecting a role
+    if (hasSearched) {
+      loadJobMarket();
+    }
+  }, [selectedRole, hasSearched]); // Re-run when selecting a role or clicking search
+
 
   const loadJobMarket = async () => {
     setLoading(true);
@@ -78,7 +86,11 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
           setStatsSummary(summary);
         }
         
-        const aiJobs = await recommendJobs(summary);
+        const aiJobs = await recommendJobs({
+          ...summary,
+          experience: selectedExperience,
+          locationPreference: 'India, Remote'
+        });
         setRecommendedJobs(aiJobs);
       }
     } catch (err) {
@@ -132,20 +144,58 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
           </TouchableOpacity>
         </View>
 
-        {/* Role Selection */}
-        <View style={{ marginBottom: 32 }}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Target Role</Text>
-          <TouchableOpacity 
-            style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.lightGray, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 16 }}
-            onPress={() => setRoleModalVisible(true)}
-          >
-            <MaterialCommunityIcons name="briefcase-search" size={20} color={colors.primary} style={{ marginRight: 12 }} />
-            <Text style={{ flex: 1, fontSize: 15, color: colors.text, fontWeight: '600' }}>
-              {selectedRole ? selectedRole : "Tap to Select Role for Matches"}
-            </Text>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.gray} />
-          </TouchableOpacity>
+        {/* Search Filter Header */}
+        <View style={{ backgroundColor: colors.lightGray, borderRadius: 24, padding: 20, marginBottom: 32, borderWidth: 1, borderColor: '#00000005' }}>
+          <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 12 }]}>Refine your Search</Text>
+          
+          <View style={{ gap: 12 }}>
+            {/* Role Selection */}
+            <TouchableOpacity 
+              style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 }}
+              onPress={() => setRoleModalVisible(true)}
+            >
+              <MaterialCommunityIcons name="briefcase-search" size={20} color={colors.primary} style={{ marginRight: 12 }} />
+              <Text style={{ flex: 1, fontSize: 14, color: selectedRole ? colors.text : colors.gray, fontWeight: '600' }}>
+                {selectedRole ? selectedRole : "Select Your Role..."}
+              </Text>
+              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.gray} />
+            </TouchableOpacity>
+
+            {/* Experience Selection */}
+            <TouchableOpacity 
+              style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14 }}
+              onPress={() => setExpModalVisible(true)}
+            >
+              <MaterialCommunityIcons name="timeline-clock-outline" size={20} color={colors.primary} style={{ marginRight: 12 }} />
+              <Text style={{ flex: 1, fontSize: 14, color: selectedExperience ? colors.text : colors.gray, fontWeight: '600' }}>
+                {selectedExperience ? selectedExperience : "Select Experience Level..."}
+              </Text>
+              <MaterialCommunityIcons name="chevron-down" size={20} color={colors.gray} />
+            </TouchableOpacity>
+
+            {/* View Jobs Button */}
+            <TouchableOpacity 
+              style={{ 
+                backgroundColor: colors.primary, 
+                borderRadius: 16, 
+                height: 54, 
+                justifyContent: 'center', 
+                alignItems: 'center',
+                marginTop: 8,
+                shadowColor: colors.primary,
+                shadowOffset: { width: 0, height: 4 },
+                shadowOpacity: 0.3,
+                shadowRadius: 10,
+                elevation: 5
+              }}
+              activeOpacity={0.8}
+              onPress={() => setHasSearched(true)}
+            >
+              <Text style={{ color: '#000', fontWeight: '800', fontSize: 16 }}>Find Relevant Jobs</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
 
         {/* AI Recommendations Section */}
         <View style={styles.section}>
@@ -161,11 +211,20 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
           {loading ? (
             <View style={styles.loadingBox}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={[styles.loadingText, { color: colors.gray }]}>Analyzing your expertise...</Text>
+                <Text style={[styles.loadingText, { color: colors.gray }]}>Scanning India & Remote Opportunities...</Text>
+            </View>
+          ) : !hasSearched ? (
+            <View style={[styles.emptyBox, { backgroundColor: colors.lightGray }]}>
+                <MaterialCommunityIcons name="briefcase-search" size={48} color={colors.gray} />
+                <Text style={[styles.emptyText, { color: colors.gray }]}>Select your role and experience to discover tailored jobs in India and Remote.</Text>
             </View>
           ) : recommendedJobs.length > 0 ? (
             recommendedJobs.map((job, index) => (
-              <TouchableOpacity key={index} style={[styles.jobItem, { backgroundColor: colors.lightGray }]}>
+              <TouchableOpacity 
+                key={index} 
+                style={[styles.jobItem, { backgroundColor: colors.lightGray }]}
+                onPress={() => job.url && Linking.openURL(job.url)}
+              >
                 <View style={[styles.jobIcon, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
                   <MaterialCommunityIcons name="lightning-bolt" size={24} color="#F59E0B" />
                 </View>
@@ -174,7 +233,10 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
                   <Text style={styles.jobMeta}>{job.company} • {job.salary}</Text>
                   <Text style={styles.jobDesc} numberOfLines={2}>{job.description}</Text>
                 </View>
-                <TouchableOpacity style={[styles.applyBtn, { borderColor: colors.primary }]}>
+                <TouchableOpacity 
+                  style={[styles.applyBtn, { borderColor: colors.primary }]}
+                  onPress={() => job.url && Linking.openURL(job.url)}
+                >
                    <Text style={[styles.applyBtnText, { color: colors.primary }]}>Apply</Text>
                 </TouchableOpacity>
               </TouchableOpacity>
@@ -185,6 +247,7 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
                 <Text style={[styles.emptyText, { color: colors.gray }]}>No tailored matches yet. Complete more tests to unlock AI recommendations.</Text>
             </View>
           )}
+
         </View>
 
         {/* Market Insights Banner */}
@@ -280,10 +343,50 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
           </ScrollView>
         </SafeAreaView>
       </Modal>
+      
+      {/* Experience Selection Modal */}
+      <Modal
+        visible={expModalVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setExpModalVisible(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.lightGray }}>
+            <TouchableOpacity onPress={() => setExpModalVisible(false)} style={{ padding: 4 }}>
+              <MaterialCommunityIcons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Experience Level</Text>
+            <View style={{ width: 24 }} />
+          </View>
+
+          <View style={{ padding: 20, gap: 12 }}>
+            {experienceLevels.map((lvl) => (
+              <TouchableOpacity
+                key={lvl}
+                onPress={() => {
+                  setSelectedExperience(lvl);
+                  setExpModalVisible(false);
+                }}
+                style={{
+                  padding: 18,
+                  borderRadius: 16,
+                  backgroundColor: selectedExperience === lvl ? colors.primary : colors.lightGray,
+                  borderWidth: 1,
+                  borderColor: selectedExperience === lvl ? colors.primary : '#00000005',
+                }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: '700', color: selectedExperience === lvl ? '#000' : colors.text }}>{lvl}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </SafeAreaView>
+      </Modal>
 
     </SafeAreaView>
   );
 }
+
 
 const styles = StyleSheet.create({
   container: {

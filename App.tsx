@@ -154,7 +154,6 @@ export default function App() {
       case 'onboarding':
         return (
           <StepperScreen 
-            onBack={() => setCurrentScreen('welcome')}
             onComplete={(data) => {
               setTempOnboardingData(data);
               setCurrentScreen('auth');

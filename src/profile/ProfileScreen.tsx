@@ -27,6 +27,7 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
     name: 'Loading...',
     role: 'User',
     email: 'Loading...',
+    avatarUrl: null as string | null,
     location: '',
     joinDate: '',
     memberType: 'Hiring Candidate',
@@ -50,6 +51,9 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
 
         const { data: statsData } = await fetchUserStats(user.id);
         
+        let fullName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
+        let avatarUrl = user.user_metadata?.avatar_url || null;
+
         if (statsData && statsData.length > 0) {
           sessions = statsData.length.toString();
           const totalScore = statsData.reduce((acc, curr) => acc + (curr.total_marks / curr.max_possible_marks), 0);
@@ -64,9 +68,10 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
         }
 
         setProfileData({
-          name: name,
+          name: fullName,
           role: 'Candidate',
-          email: email,
+          email: user.email || '',
+          avatarUrl: avatarUrl,
           location: '',
           joinDate: new Date(user.created_at).toLocaleDateString() || '',
           memberType: 'Active Member',
@@ -79,6 +84,7 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
       } catch (err) {
         console.error("Error loading profile", err);
       }
+
     }
     loadData();
   }, [user]);
@@ -125,14 +131,16 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
         <View style={styles.headerContent}>
           <View style={styles.avatarWrapper}>
             <View style={[styles.avatarMain, { backgroundColor: colors.lightGray }]}>
-              <Text style={[styles.avatarText, { color: colors.text }]}>
-                 {profileData.name && profileData.name !== 'Loading...' ? profileData.name.substring(0, 2).toUpperCase() : 'ME'}
-              </Text>
+              {profileData.avatarUrl ? (
+                <Image source={{ uri: profileData.avatarUrl }} style={styles.avatarImage} />
+              ) : (
+                <Text style={[styles.avatarText, { color: colors.text }]}>
+                   {profileData.name && profileData.name !== 'Loading...' ? profileData.name.substring(0, 2).toUpperCase() : 'ME'}
+                </Text>
+              )}
             </View>
-            <TouchableOpacity style={[styles.editAvatar, { backgroundColor: colors.primary }]}>
-              <MaterialCommunityIcons name="camera-outline" size={16} color="#000000" />
-            </TouchableOpacity>
           </View>
+
           
           <Text style={[styles.userName, { color: colors.text }]}>{profileData.name}</Text>
           <Text style={styles.userRole}>{profileData.role}</Text>
@@ -279,6 +287,11 @@ const styles = StyleSheet.create({
   avatarText: {
     fontSize: 40,
     fontWeight: '800',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 45,
   },
   editAvatar: {
     position: 'absolute',

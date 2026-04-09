@@ -67,7 +67,7 @@ export default function WelcomeScreen({ onNext, onSignIn }: { onNext: () => void
           <Animated.View style={[styles.logoContainer, { transform: [{ scale: logoScale }] }]}>
              <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </Animated.View>
-          <Text style={[styles.title, { color: colors.text }]}>InterviewForge</Text>
+          <Text style={[styles.title, { color: colors.text }]}>LevelUP</Text>
           <View style={[styles.divider, { backgroundColor: colors.primary }]} />
           <Text style={styles.subtitle}>
             Where preparation meets mastery. Build your future, one session at a time.

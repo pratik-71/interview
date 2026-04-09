@@ -108,9 +108,11 @@ export async function recommendJobs(perfData: any): Promise<{id: number, title: 
 
   const prompt = `Based on the user's recent performance:
     Role: ${perfData.topTech}
-    Avg Score: ${perfData.avgScore}%
-    Total Tests: ${perfData.testsCompleted}
-    Recent Activity: ${perfData.recentTech}
+    Experience Level: ${perfData.experience || 'Not Specified'}
+    Average Performance Score: ${perfData.avgScore}%
+    Focus Locations: ${perfData.locationPreference || 'Global'}
+    Total Tests Completed: ${perfData.testsCompleted}
+    Recent Technologies: ${perfData.recentTech}
 
     Generate exactly 4 job recommendations that are highly suitable for this profile. 
     Include real-sounding tech companies (e.g., Google, Meta, Stripe, etc.) or realistic tech roles.

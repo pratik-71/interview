@@ -2,7 +2,7 @@
   "expo": {
     "name": "LevelUP",
     "slug": "LevelUP",
-    "scheme": "LevelUP",
+    "scheme": "levelup",
     "version": "1.0.0",
     "icon": "./assets/logo.png",
     "splash": {
@@ -18,7 +18,7 @@
       "package": "com.pratik712.interview",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
-        "backgroundColor": "#1E3A8A"
+        "backgroundColor": "#FFFFFF"
       },
       "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false
