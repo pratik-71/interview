@@ -12,22 +12,52 @@ import ResumeScreen from './src/resume/ResumeScreen';
 import TestScreen from './src/test/TestScreen';
 import TestTakingScreen from './src/test/TestTakingScreen';
 import AskAIScreen from './src/explore/AskAIScreen';
+import WelcomeScreen from './src/onboarding/WelcomeScreen';
+import StepperScreen from './src/onboarding/stepper';
 import { supabase, saveTestResult } from './src/services/supabase';
 
-type ScreenType = 'auth' | 'home' | 'profile' | 'analytics' | 'jobs' | 'resume' | 'test' | 'testTaking' | 'askAI';
+import { useAuthStore } from './src/stores/authStore';
+
+
+type ScreenType = 'welcome' | 'onboarding' | 'auth' | 'home' | 'profile' | 'analytics' | 'jobs' | 'resume' | 'test' | 'testTaking' | 'askAI';
+
 
 export default function App() {
   console.log('🚀 App State: Initializing');
-  const [currentScreen, setCurrentScreen] = useState<ScreenType>('home');
+  const [currentScreen, setCurrentScreen] = useState<ScreenType>('welcome');
   const [testConfig, setTestConfig] = useState<any>(null);
+  const [tempOnboardingData, setTempOnboardingData] = useState<any>(null);
+
+
 
   // Animated Splash Screen State
   const [isAppReady, setIsAppReady] = useState(false);
   const scaleValue = useRef(new Animated.Value(0.5)).current;
   const opacityValue = useRef(new Animated.Value(0)).current;
 
+  const { user, initialize } = useAuthStore();
+
+  useEffect(() => {
+    // Initialize Auth
+    initialize();
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      setCurrentScreen('home');
+      // If we have temp onboarding data, we should probably save it here
+      // but that requires an extra step. For now, just go home.
+    } else {
+      // Stay on welcome/onboarding if in progress, otherwise welcome
+      setCurrentScreen(prev => (['onboarding', 'auth'].includes(prev) ? prev : 'welcome'));
+    }
+  }, [user]);
+
+
   useEffect(() => {
     // Start Splash Animation
+
+
     Animated.parallel([
       Animated.spring(scaleValue, {
         toValue: 1,
@@ -70,7 +100,7 @@ export default function App() {
       setCurrentScreen('testTaking');
     } else if (tab === 'askAI') {
       setCurrentScreen('askAI');
-    } else if (['auth', 'home', 'profile', 'analytics', 'jobs', 'resume', 'test'].includes(tab)) {
+    } else if (['welcome', 'onboarding', 'auth', 'home', 'profile', 'analytics', 'jobs', 'resume', 'test'].includes(tab)) {
       setCurrentScreen(tab as ScreenType);
     } else {
       console.warn(`⚠️ Unknown screen target: ${tab}, falling back to Home`);
@@ -78,9 +108,13 @@ export default function App() {
     }
   };
 
+
   const handleOnboardingComplete = () => {
+    // Note: Auth state change will handle screen transition if needed, 
+    // but here we manually go to home after onboarding flow.
     setCurrentScreen('home');
   };
+
 
   const handleRestartOnboarding = () => {
     setCurrentScreen('auth');
@@ -90,7 +124,6 @@ export default function App() {
     console.log('✅ TEST COMPLETED: Preparing to save data...', results);
     
     try {
-      const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data, error } = await saveTestResult(user.id, results);
         if (error) {
@@ -111,8 +144,30 @@ export default function App() {
   const renderScreen = () => {
     console.log(`🖥️ Rendering Screen: ${currentScreen}`);
     switch (currentScreen) {
+      case 'welcome':
+        return (
+          <WelcomeScreen 
+            onNext={() => setCurrentScreen('onboarding')} 
+            onSignIn={() => setCurrentScreen('auth')}
+          />
+        );
+      case 'onboarding':
+        return (
+          <StepperScreen 
+            onBack={() => setCurrentScreen('welcome')}
+            onComplete={(data) => {
+              setTempOnboardingData(data);
+              setCurrentScreen('auth');
+            }} 
+          />
+        );
       case 'auth':
-        return <AuthScreen onOnboardingComplete={handleOnboardingComplete} />;
+        return (
+          <AuthScreen 
+            onBack={() => setCurrentScreen('welcome')}
+            onOnboardingComplete={handleOnboardingComplete} 
+          />
+        );
       case 'home':
         return <HomeScreen onRestart={handleRestartOnboarding} onNavigate={handleNavigate} />;
       case 'profile':
@@ -140,10 +195,11 @@ export default function App() {
     }
   };
 
+
   if (!isAppReady) {
     return (
       <View style={styles.splashContainer}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <Animated.View style={{ opacity: opacityValue, transform: [{ scale: scaleValue }] }}>
           <Image 
             source={require('./assets/logo.png')} 
@@ -151,12 +207,10 @@ export default function App() {
             resizeMode="contain" 
           />
         </Animated.View>
-        <Animated.Text style={[styles.splashText, { opacity: opacityValue }]}>
-          InterviewForge
-        </Animated.Text>
       </View>
     );
   }
+
 
   return (
     <SafeAreaProvider>
@@ -171,19 +225,13 @@ export default function App() {
 const styles = StyleSheet.create({
   splashContainer: {
     flex: 1,
-    backgroundColor: '#020617', // Deep blue/slate dark theme
+    backgroundColor: '#FFFFFF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoImage: {
-    width: 200,
-    height: 200,
+    width: 220,
+    height: 220,
   },
-  splashText: {
-    color: '#34D399', // Emerald green
-    fontSize: 32,
-    fontWeight: '900',
-    marginTop: 20,
-    letterSpacing: 1.5,
-  }
 });
+

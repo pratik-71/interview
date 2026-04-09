@@ -1,251 +1,285 @@
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  ImageBackground, 
-  TouchableOpacity, 
-  StyleSheet, 
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
   StatusBar,
   SafeAreaView,
   Platform,
-  TextStyle,
   Image,
-  Animated
+  ActivityIndicator,
+  Animated,
+  Dimensions,
 } from 'react-native';
 import StepperScreen from './stepper';
 import { useColors } from '../stores/themeStore';
+import { useAuthStore } from '../stores/authStore';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-// Debug logging to track module loading
-console.log('🔍 Auth component loading...');
-console.log('🔍 Platform:', Platform.OS);
+const { width } = Dimensions.get('window');
 
-interface UserData {
-  username: string;
-  birthdate: string;
-  qualification: string;
-}
-
-interface AuthScreenProps {
-  onOnboardingComplete?: () => void;
-  onNavigateToWelcome?: () => void;
-}
-
-export default function AuthScreen({ onOnboardingComplete, onNavigateToWelcome }: AuthScreenProps) {
+export default function AuthScreen({ onOnboardingComplete, onBack }: { onOnboardingComplete: () => void, onBack?: () => void }) {
   const [showOnboarding, setShowOnboarding] = useState(false);
+
   const isIOS = Platform.OS === 'ios';
   const colors = useColors();
+  const { signInWithGoogle, isLoading } = useAuthStore();
 
-  const handleGoogleSignIn = () => {
-    console.log('Google sign in pressed');
-    setShowOnboarding(true);
-  };
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
 
-  const handleAppleSignIn = () => {
-    console.log('Apple sign in pressed');
-    setShowOnboarding(true);
-  };
-
-  const handleSignUp = () => {
-    console.log('Sign Up pressed');
-    onNavigateToWelcome?.();
-  };
-
-  const handleOnboardingComplete = (data: UserData) => {
-    console.log('Onboarding completed:', data);
-    setShowOnboarding(false);
-    onOnboardingComplete?.();
-  };
-
-  const dynamicStyles = {
-    title: {
-      fontSize: 42,
-      fontWeight: 'bold',
-      color: colors.primary,
-      textAlign: 'left' as const,
-    } as TextStyle,
-    termsLink: {
-      fontSize: 12,
-      color: colors.primary,
-      textDecorationLine: 'underline' as const,
-    } as TextStyle,
-  } as { title: TextStyle; termsLink: TextStyle };
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   if (showOnboarding) {
-    return <StepperScreen onComplete={handleOnboardingComplete} />;
+    return <StepperScreen onComplete={() => setShowOnboarding(false)} />;
   }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" />
-      <View
-        style={[styles.background, { backgroundColor: colors.background }]}
-      >
-        <View style={styles.overlay}>
-          <View style={styles.content}>
-            <Text style={dynamicStyles.title}>Welcome to levelUP</Text>
-            <Text style={styles.subtitle}>Sign in to continue</Text>
-          </View>
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" />
 
-          <View style={styles.buttonContainer}>
-            <TouchableOpacity
-              style={[styles.button, styles.googleButton]}
-              onPress={handleGoogleSignIn}
-              activeOpacity={0.8}
-            >
-              <View style={styles.buttonContent}>
-                <Text style={[styles.buttonIcon, styles.googleButtonIcon]}>G</Text>
-                <Text style={[styles.buttonText, styles.googleButtonText]}>Continue with Google</Text>
-              </View>
-            </TouchableOpacity>
+      {/* Decorative gradient-like blobs */}
+      <View style={[styles.glow, { backgroundColor: colors.primary + '15', top: -50, left: -50 }]} />
+      <View style={[styles.glow, { backgroundColor: colors.primary + '10', bottom: 100, right: -100, width: 300, height: 300 }]} />
 
-            {isIOS && (
-              <TouchableOpacity
-                style={[styles.button, styles.appleButton]}
-                onPress={handleAppleSignIn}
-                activeOpacity={0.8}
-              >
-                <View style={styles.buttonContent}>
-                  <Text style={[styles.buttonIcon, styles.appleButtonIcon]}>🍎</Text>
-                  <Text style={[styles.buttonText, styles.appleButtonText]}>Continue with Apple</Text>
-                </View>
-              </TouchableOpacity>
-            )}
-          </View>
+      {/* Back Button */}
+      {onBack && (
+        <TouchableOpacity style={styles.backButton} onPress={onBack}>
+          <MaterialCommunityIcons name="chevron-left" size={28} color={colors.text} />
+        </TouchableOpacity>
+      )}
 
-          <View style={styles.termsContainer}>
-            <Text style={styles.termsText}>
-              By signing in you accept to our{' '}
-              <Text style={styles.termsLink}>Terms and conditions</Text>
-              and{' '}
-              <Text style={styles.termsLink}>Privacy Policy</Text>
-            </Text>
+      <Animated.View style={[styles.innerContainer, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+        {/* Top Section */}
+        <View style={styles.header}>
+          <View style={styles.logoWrapper}>
+            <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
           </View>
+          <Text style={[styles.brandName, { color: colors.text }]}>InterviewForge</Text>
+          <Text style={styles.tagline}>Elevate your technical prowess.</Text>
         </View>
-      </View>
+
+        {/* Features Content */}
+        <View style={styles.featureGrid}>
+          <FeatureItem 
+            icon="brain-freeze" 
+            title="Smart Prep" 
+            desc="AI-curated technical tracks" 
+            color={colors.primary}
+          />
+          <FeatureItem 
+            icon="chart-timeline-variant" 
+            title="Growth Track" 
+            desc="Visual progress mapping" 
+            color="#10B981"
+          />
+        </View>
+
+        {/* Auth Actions */}
+        <View style={styles.authContainer}>
+          <TouchableOpacity
+            style={[styles.primaryButton, { backgroundColor: colors.primary }]}
+            activeOpacity={0.8}
+            onPress={signInWithGoogle}
+            disabled={isLoading}
+          >
+            {isLoading ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <View style={styles.buttonContent}>
+                <MaterialCommunityIcons name="google" size={24} color="#fff" />
+                <Text style={styles.buttonText}>Continue with Google</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {isIOS && (
+            <TouchableOpacity 
+              style={styles.secondaryButton} 
+              activeOpacity={0.7}
+              disabled={isLoading}
+            >
+              <MaterialCommunityIcons name="apple" size={24} color="#000" />
+              <Text style={styles.secondaryButtonText}>Sign in with Apple</Text>
+            </TouchableOpacity>
+          )}
+
+          <Text style={styles.footerText}>
+            By continuing, you agree to our Terms and Privacy Policy.
+          </Text>
+        </View>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
+const FeatureItem = ({ icon, title, desc, color }: any) => {
+  return (
+    <View style={styles.featureCard}>
+      <View style={[styles.iconBox, { backgroundColor: color + '15' }]}>
+        <MaterialCommunityIcons name={icon} size={28} color={color} />
+      </View>
+      <View style={styles.featureInfo}>
+        <Text style={styles.featureTitle}>{title}</Text>
+        <Text style={styles.featureDesc}>{desc}</Text>
+      </View>
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
-  background: {
+  backButton: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    zIndex: 100,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F8FAFC',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  glow: {
+    position: 'absolute',
+    width: 250,
+    height: 250,
+    borderRadius: 150,
+    filter: 'blur(60px)',
+  },
+  innerContainer: {
     flex: 1,
+    paddingHorizontal: 24,
+    justifyContent: 'space-between',
+    paddingVertical: 40,
+  },
+  header: {
+    alignItems: 'center',
+    marginTop: 20,
+  },
+  logoWrapper: {
+    width: 120,
+    height: 120,
+    marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.1,
+    shadowRadius: 20,
+    elevation: 5,
+  },
+  logo: {
     width: '100%',
     height: '100%',
   },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'transparent',
-    justifyContent: 'space-between',
-    paddingTop: 50,
-    paddingBottom: 50,
+  brandName: {
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
-  content: {
-    flex: 1,
-    justifyContent: 'flex-start',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingTop: 100,
+  tagline: {
+    fontSize: 16,
+    color: '#64748B',
+    marginTop: 8,
+    fontWeight: '500',
   },
-  subtitle: {
-    fontSize: 18,
-    color: '#F8FAFC',
-    textAlign: 'left',
-    opacity: 0.8,
+  featureGrid: {
+    gap: 16,
+    marginVertical: 40,
   },
-  buttonContainer: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  button: {
-    borderRadius: 12,
-    paddingVertical: 18,
-    paddingHorizontal: 24,
+  featureCard: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    padding: 16,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  iconBox: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
     justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  featureInfo: {
+    flex: 1,
+  },
+  featureTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  featureDesc: {
+    fontSize: 14,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  authContainer: {
+    width: '100%',
+    gap: 16,
+  },
+  primaryButton: {
+    height: 64,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
     elevation: 6,
-    minWidth: '100%',
-  },
-  googleButton: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  appleButton: {
-    backgroundColor: '#000000',
-    borderWidth: 1,
-    borderColor: '#334155',
   },
   buttonContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 12,
   },
   buttonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  buttonIcon: {
+    color: '#FFFFFF',
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
-  googleButtonIcon: {
-    color: '#4285F4',
-  },
-  appleButtonIcon: {
-    color: '#FFFFFF',
-  },
-  googleButtonText: {
-    color: '#1F2937',
-  },
-  appleButtonText: {
-    color: '#FFFFFF',
-  },
-  termsContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 20,
-  },
-  termsText: {
-    fontSize: 12,
-    color: '#94A3B8',
-    textAlign: 'center',
-  },
-  termsLink: {
-    fontSize: 12,
-    color: '#2EE0B3',
-    textDecorationLine: 'underline',
-  },
-  signUpContainer: {
+  secondaryButton: {
+    height: 64,
+    borderRadius: 20,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    gap: 8,
+    backgroundColor: '#F1F5F9',
+    gap: 12,
   },
-  signUpText: {
-    fontSize: 14,
-    color: '#94A3B8',
-  },
-  signUpButton: {
-    backgroundColor: '#17d08c',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  signUpButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
+  secondaryButtonText: {
+    color: '#000',
+    fontSize: 17,
     fontWeight: '600',
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#94A3B8',
+    textAlign: 'center',
+    marginTop: 10,
+    lineHeight: 18,
   },
 });

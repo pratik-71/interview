@@ -25,9 +25,10 @@ interface OnboardingData {
 
 interface StepperScreenProps {
   onComplete: (data: OnboardingData) => void;
+  onBack?: () => void;
 }
 
-export default function StepperScreen({ onComplete }: StepperScreenProps) {
+export default function StepperScreen({ onComplete, onBack }: StepperScreenProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [showDropdown, setShowDropdown] = useState(false);
   const [selectedDay, setSelectedDay] = useState('');
@@ -143,6 +144,8 @@ export default function StepperScreen({ onComplete }: StepperScreenProps) {
   const handleBack = () => {
     if (currentStep > 1) {
       setCurrentStep(currentStep - 1);
+    } else if (onBack) {
+      onBack();
     }
   };
 
@@ -397,7 +400,7 @@ export default function StepperScreen({ onComplete }: StepperScreenProps) {
 
       <View style={[styles.bottomSection, { borderTopColor: 'rgba(255,255,255,0.05)' }]}>
         <View style={styles.buttonContainer}>
-          {currentStep > 1 && (
+          {(currentStep > 1 || onBack) && (
             <TouchableOpacity
               style={[styles.backButton, { backgroundColor: colors.lightGray }]}
               onPress={handleBack}

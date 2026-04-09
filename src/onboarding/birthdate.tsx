@@ -197,30 +197,26 @@ export default function BirthdateScreen({ onNext }: BirthdateScreenProps) {
               )}
 
               {/* Day Selection */}
-              {selectedYear && selectedMonth && (
-                <View ref={daySectionRef} style={styles.sectionContainer}>
-                  <Text style={styles.sectionTitle}>Day</Text>
-                  <View style={styles.daysGrid}>
-                    {generateDays().map((day) => (
-                      <TouchableOpacity
-                        key={day}
-                        style={[
-                          styles.dayButton,
-                          selectedDay === day && dynamicStyles.selectedButton
-                        ]}
-                        onPress={() => handleDaySelect(day)}
-                      >
-                        <Text style={[
-                          styles.dayText,
-                          selectedDay === day && styles.selectedText
-                        ]}>
-                          {day}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              )}
+              <View style={styles.daysGrid}>
+  {generateDays().map((day) => (
+    <View key={day} style={styles.dayButton}>
+      <TouchableOpacity
+        style={[
+          styles.dayInner,
+          selectedDay === day && dynamicStyles.selectedButton
+        ]}
+        onPress={() => handleDaySelect(day)}
+      >
+        <Text style={[
+          styles.dayText,
+          selectedDay === day && styles.selectedText
+        ]}>
+          {day}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  ))}
+</View>
             </View>
           </ScrollView>
         </TouchableWithoutFeedback>
@@ -324,22 +320,14 @@ const styles = StyleSheet.create({
     color: '#1A1A1A',
   },
   daysGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-  },
-  dayButton: {
-    width: '20%',
-    aspectRatio: 1,
-    borderRadius: 12,
-    backgroundColor: '#FAFAFA',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-    marginRight: 0,
-  },
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+},
+
+dayButton: {
+  width: '20%', // 100 / 5 = 20% (perfect 5 per row)
+  padding: 6,   // spacing between items
+},
   dayText: {
     fontSize: 14,
     fontWeight: '500',
@@ -358,4 +346,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
+  dayInner: {
+  flex: 1,
+  aspectRatio: 1,
+  borderRadius: 12,
+  backgroundColor: '#FAFAFA',
+  borderWidth: 1,
+  borderColor: '#E5E7EB',
+  justifyContent: 'center',
+  alignItems: 'center',
+},
 });

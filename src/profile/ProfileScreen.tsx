@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { useColors } from '../stores/themeStore';
+import { useAuthStore } from '../stores/authStore';
 import { MaterialCommunityIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 
 import { supabase, fetchUserStats } from '../services/supabase';
@@ -20,6 +21,7 @@ const { width } = Dimensions.get('window');
 
 export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const colors = useColors();
+  const { user, signOut } = useAuthStore();
 
   const [profileData, setProfileData] = useState({
     name: 'Loading...',
@@ -37,10 +39,8 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
 
   React.useEffect(() => {
     async function loadData() {
+      if (!user) return;
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-
         let email = user.email || 'Unknown';
         let name = email.split('@')[0];
         
@@ -81,7 +81,7 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
       }
     }
     loadData();
-  }, []);
+  }, [user]);
 
   const sections = [
     {
@@ -179,10 +179,7 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
 
           <TouchableOpacity 
              style={[styles.logoutButton, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}
-             onPress={async () => {
-                await supabase.auth.signOut();
-                onNavigate('auth');
-             }}
+             onPress={signOut}
           >
             <MaterialCommunityIcons name="logout" size={20} color="#EF4444" />
             <Text style={styles.logoutText}>Sign Out</Text>

@@ -1,6 +1,8 @@
 {
   "expo": {
-    "slug": "interviewforge",
+    "name": "LevelUP",
+    "slug": "LevelUP",
+    "scheme": "LevelUP",
     "version": "1.0.0",
     "icon": "./assets/logo.png",
     "splash": {
