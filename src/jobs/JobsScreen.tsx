@@ -14,11 +14,13 @@ import {
   Modal,
   TextInput,
   Linking,
+  Clipboard,
+  Alert,
 } from 'react-native';
 import { useColors } from '../stores/themeStore';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { supabase, fetchUserStats } from '../services/supabase';
-import { recommendJobs } from '../services/openRouter';
+import { recommendJobs, generateReferralMessage } from '../services/openRouter';
 
 const { width } = Dimensions.get('window');
 
@@ -26,6 +28,7 @@ interface Job {
   id: number;
   title: string;
   company: string;
+  location?: string;
   salary: string;
   description: string;
   url: string;
@@ -56,6 +59,11 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
   const [selectedExperience, setSelectedExperience] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
   const [expModalVisible, setExpModalVisible] = useState(false);
+
+  const [referralModalVisible, setReferralModalVisible] = useState(false);
+  const [selectedReferralJob, setSelectedReferralJob] = useState<Job | null>(null);
+  const [referralMessage, setReferralMessage] = useState('');
+  const [generatingReferral, setGeneratingReferral] = useState(false);
 
   const experienceLevels = ['0-1 Years (Entry Level)', '1-3 Years (Junior)', '3-5 Years (Mid-Level)', '5+ Years (Senior)'];
 
@@ -120,6 +128,30 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
     };
   };
 
+  const handleGetReferral = async (job: Job) => {
+    setSelectedReferralJob(job);
+    setReferralMessage('');
+    setReferralModalVisible(true);
+    setGeneratingReferral(true);
+    try {
+      const msg = await generateReferralMessage(job.title, job.company);
+      setReferralMessage(msg);
+    } catch (e) {
+      setReferralMessage("Could not generate message at this time.");
+    } finally {
+      setGeneratingReferral(false);
+    }
+  };
+
+  const handleOpenSearch = (job: Job) => {
+    let query = job.company;
+    if (job.location && !job.location.toLowerCase().includes('remote')) {
+      query += ` ${job.location.split(',')[0]}`;
+    }
+    const searchUrl = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(query)}`;
+    Linking.openURL(searchUrl);
+  };
+
   const filteredRoles = predefinedRoles.filter(r => r.toLowerCase().includes(searchQuery.toLowerCase()));
 
   return (
@@ -176,7 +208,7 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
             {/* View Jobs Button */}
             <TouchableOpacity 
               style={{ 
-                backgroundColor: colors.primary, 
+                backgroundColor: (!selectedRole || !selectedExperience) ? colors.lightGray : colors.primary, 
                 borderRadius: 16, 
                 height: 54, 
                 justifyContent: 'center', 
@@ -184,15 +216,32 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
                 marginTop: 8,
                 shadowColor: colors.primary,
                 shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.3,
+                shadowOpacity: (!selectedRole || !selectedExperience) ? 0 : 0.3,
                 shadowRadius: 10,
-                elevation: 5
+                elevation: (!selectedRole || !selectedExperience) ? 0 : 5,
+                opacity: (!selectedRole || !selectedExperience) ? 0.5 : 1,
               }}
-              activeOpacity={0.8}
-              onPress={() => setHasSearched(true)}
+              activeOpacity={(!selectedRole || !selectedExperience) ? 1 : 0.8}
+              onPress={() => {
+                if (!selectedRole || !selectedExperience) {
+                  Alert.alert('Select Filters', 'Please select both your role and experience level to find relevant jobs.');
+                  return;
+                }
+                setHasSearched(true);
+              }}
+              disabled={false}
             >
-              <Text style={{ color: '#000', fontWeight: '800', fontSize: 16 }}>Find Relevant Jobs</Text>
+              <Text style={{ color: (!selectedRole || !selectedExperience) ? colors.gray : '#000', fontWeight: '800', fontSize: 16 }}>Find Relevant Jobs</Text>
             </TouchableOpacity>
+            {(!selectedRole || !selectedExperience) && (
+              <Text style={{ textAlign: 'center', fontSize: 12, color: colors.gray, marginTop: 8, fontWeight: '600' }}>
+                {!selectedRole && !selectedExperience
+                  ? '↑ Select role & experience to continue'
+                  : !selectedRole
+                  ? '↑ Select your target role to continue'
+                  : '↑ Select your experience level to continue'}
+              </Text>
+            )}
           </View>
         </View>
 
@@ -233,12 +282,33 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
                   <Text style={styles.jobMeta}>{job.company} • {job.salary}</Text>
                   <Text style={styles.jobDesc} numberOfLines={2}>{job.description}</Text>
                 </View>
-                <TouchableOpacity 
-                  style={[styles.applyBtn, { borderColor: colors.primary }]}
-                  onPress={() => job.url && Linking.openURL(job.url)}
-                >
-                   <Text style={[styles.applyBtnText, { color: colors.primary }]}>Apply</Text>
-                </TouchableOpacity>
+                <View style={{ alignItems: 'flex-end', gap: 8 }}>
+                  <TouchableOpacity 
+                    style={[styles.applyBtn, { borderColor: colors.primary, width: 90, alignItems: 'center' }]}
+                    onPress={() => job.url && Linking.openURL(job.url)}
+                  >
+                     <Text style={[styles.applyBtnText, { color: colors.primary }]}>Apply</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.applyBtn, { 
+                      backgroundColor: !selectedRole ? 'rgba(100,100,100,0.1)' : 'rgba(23, 208, 140, 0.1)', 
+                      borderColor: 'transparent', 
+                      width: 90, 
+                      alignItems: 'center',
+                      opacity: !selectedRole ? 0.4 : 1
+                    }]}
+                    onPress={() => {
+                      if (!selectedRole) {
+                        Alert.alert('Select Role', 'Please select your target role first.');
+                        return;
+                      }
+                      handleGetReferral(job);
+                    }}
+                    disabled={!selectedRole}
+                  >
+                     <Text style={[styles.applyBtnText, { color: !selectedRole ? colors.gray : colors.primary }]}>Get Ref</Text>
+                  </TouchableOpacity>
+                </View>
               </TouchableOpacity>
             ))
           ) : (
@@ -380,6 +450,107 @@ export default function JobsScreen({ onNavigate }: { onNavigate: (tab: string) =
               </TouchableOpacity>
             ))}
           </View>
+        </SafeAreaView>
+      </Modal>
+
+      {/* Referral Modal */}
+      <Modal
+        visible={referralModalVisible}
+        animationType="slide"
+        presentationStyle="formSheet"
+        onRequestClose={() => setReferralModalVisible(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: colors.lightGray }}>
+            <TouchableOpacity onPress={() => setReferralModalVisible(false)} style={{ padding: 4 }}>
+              <MaterialCommunityIcons name="close" size={24} color={colors.text} />
+            </TouchableOpacity>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Get Referral</Text>
+            <View style={{ width: 24 }} />
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 60 }}>
+            {selectedReferralJob && (
+               <>
+                 <Text style={{ fontSize: 20, fontWeight: '800', marginBottom: 4, color: colors.text }}>
+                    {selectedReferralJob.company}
+                 </Text>
+                 <Text style={{ fontSize: 14, color: colors.gray, marginBottom: 24 }}>
+                    {selectedReferralJob.title}
+                 </Text>
+
+                 <TouchableOpacity
+                    style={{ backgroundColor: '#0A66C2', padding: 16, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 32 }}
+                    onPress={() => handleOpenSearch(selectedReferralJob)}
+                    activeOpacity={0.8}
+                 >
+                    <MaterialCommunityIcons name="linkedin" size={24} color="#FFF" style={{ marginRight: 8 }} />
+                    <Text style={{ color: '#FFF', fontWeight: '800', fontSize: 15 }}>Find People to Refer You</Text>
+                 </TouchableOpacity>
+
+                 <Text style={{ fontSize: 15, fontWeight: '700', marginBottom: 12, color: colors.text }}>
+                    Suggested LinkedIn Message:
+                 </Text>
+
+                 {generatingReferral ? (
+                   <View style={{ padding: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.lightGray, borderRadius: 16, borderWidth: 1, borderColor: '#00000005' }}>
+                      <ActivityIndicator color={colors.primary} size="large" />
+                      <Text style={{ marginTop: 16, color: colors.gray, fontWeight: '600' }}>AI is analyzing job details & drafting your message...</Text>
+                   </View>
+                 ) : (
+                   <View style={{ backgroundColor: colors.lightGray, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#00000008' }}>
+                      <TextInput 
+                        multiline 
+                        value={referralMessage}
+                        editable={false}
+                        style={{ fontSize: 14, color: colors.text, lineHeight: 22, minHeight: 120, textAlignVertical: 'top' }}
+                      />
+                   </View>
+                 )}
+                 {!generatingReferral && referralMessage.length > 0 && (
+                   <TouchableOpacity
+                     style={{ 
+                       marginTop: 16, 
+                       backgroundColor: colors.primary, 
+                       borderRadius: 12, 
+                       paddingVertical: 14, 
+                       flexDirection: 'row', 
+                       alignItems: 'center',
+                       justifyContent: 'center',
+                       gap: 8
+                     }}
+                     activeOpacity={0.8}
+                     onPress={() => {
+                       Clipboard.setString(referralMessage);
+                       Alert.alert('Copied!', 'Referral message copied to clipboard.');
+                     }}
+                   >
+                     <MaterialCommunityIcons name="content-copy" size={18} color="#000" />
+                     <Text style={{ fontSize: 15, fontWeight: '800', color: '#000' }}>Copy Message</Text>
+                   </TouchableOpacity>
+                 )}
+
+                {/* Action Buttons — Apply & Get Ref */}
+                <View style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
+                  <TouchableOpacity
+                    style={{ flex: 1, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
+                    activeOpacity={0.8}
+                    onPress={() => selectedReferralJob?.url && Linking.openURL(selectedReferralJob.url)}
+                  >
+                    <MaterialCommunityIcons name="send-outline" size={18} color={colors.primary} />
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: colors.primary }}>Apply</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{ flex: 1, borderRadius: 12, backgroundColor: colors.primary, paddingVertical: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
+                    activeOpacity={0.8}
+                    onPress={() => selectedReferralJob && handleOpenSearch(selectedReferralJob)}
+                  >
+                    <MaterialCommunityIcons name="account-search" size={18} color="#000" />
+                    <Text style={{ fontSize: 15, fontWeight: '800', color: '#000' }}>Get Referral</Text>
+                  </TouchableOpacity>
+                </View>
+               </>
+            )}
+          </ScrollView>
         </SafeAreaView>
       </Modal>
 

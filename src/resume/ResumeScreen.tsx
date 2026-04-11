@@ -13,6 +13,7 @@ import {
   Platform,
   Modal,
   Image,
+  Linking,
 } from 'react-native';
 import { useColors } from '../stores/themeStore';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -496,6 +497,7 @@ export default function ResumeScreen({ onNavigate }: { onNavigate: (tab: string)
                 <TouchableOpacity 
                   style={[styles.analyzeBtn, { backgroundColor: colors.text, marginTop: 40 }]}
                   activeOpacity={0.8}
+                  onPress={() => { if (selectedJob.url) Linking.openURL(selectedJob.url); }}
                 >
                   <Text style={[styles.analyzeBtnText, { color: colors.background }]}>Apply for Role</Text>
                   <MaterialCommunityIcons name="open-in-new" size={20} color={colors.background} />

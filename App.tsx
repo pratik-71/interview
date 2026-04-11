@@ -11,6 +11,7 @@ import JobsScreen from './src/jobs/JobsScreen';
 import ResumeScreen from './src/resume/ResumeScreen';
 import TestScreen from './src/test/TestScreen';
 import TestTakingScreen from './src/test/TestTakingScreen';
+import PracticeQuestionsScreen from './src/test/PracticeQuestionsScreen';
 import AskAIScreen from './src/explore/AskAIScreen';
 import WelcomeScreen from './src/onboarding/WelcomeScreen';
 import StepperScreen from './src/onboarding/stepper';
@@ -19,7 +20,7 @@ import { supabase, saveTestResult } from './src/services/supabase';
 import { useAuthStore } from './src/stores/authStore';
 
 
-type ScreenType = 'welcome' | 'onboarding' | 'auth' | 'home' | 'profile' | 'analytics' | 'jobs' | 'resume' | 'test' | 'testTaking' | 'askAI';
+type ScreenType = 'welcome' | 'onboarding' | 'auth' | 'home' | 'profile' | 'analytics' | 'jobs' | 'resume' | 'test' | 'testTaking' | 'askAI' | 'practiceQuestions';
 
 
 export default function App() {
@@ -38,9 +39,13 @@ export default function App() {
   const { user, initialize } = useAuthStore();
 
   useEffect(() => {
-    // Initialize Auth
-    initialize();
-  }, []);
+    // Wait for system stabilization before initializing auth
+    const timer = setTimeout(() => {
+      initialize();
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [initialize]);
+
 
   useEffect(() => {
     if (user) {
@@ -62,25 +67,28 @@ export default function App() {
       Animated.spring(scaleValue, {
         toValue: 1,
         tension: 10,
-        friction: 2,
+        friction: 4,
         useNativeDriver: true,
       }),
       Animated.timing(opacityValue, {
         toValue: 1,
-        duration: 1000,
+        duration: 800,
         useNativeDriver: true,
       }),
     ]).start();
 
     // Hide Splash Screen after 2.5 seconds
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       Animated.timing(opacityValue, {
         toValue: 0,
         duration: 500,
         useNativeDriver: true,
       }).start(() => setIsAppReady(true));
     }, 2500);
-  }, []);
+
+    return () => clearTimeout(timer);
+  }, [opacityValue, scaleValue]);
+
 
   const handleNavigate = (tab: string, config?: any) => {
     console.log(`📍 NAVIGATE REQUEST: [${tab}]`, config ? 'Data Attached' : 'Empty Cache');
@@ -98,6 +106,8 @@ export default function App() {
     // Direct state update for screen transition
     if (tab === 'testTaking') {
       setCurrentScreen('testTaking');
+    } else if (tab === 'practiceQuestions') {
+      setCurrentScreen('practiceQuestions');
     } else if (tab === 'askAI') {
       setCurrentScreen('askAI');
     } else if (['welcome', 'onboarding', 'auth', 'home', 'profile', 'analytics', 'jobs', 'resume', 'test'].includes(tab)) {
@@ -189,6 +199,13 @@ export default function App() {
         );
       case 'askAI':
         return <AskAIScreen onBack={() => handleNavigate('analytics')} />;
+      case 'practiceQuestions':
+        return (
+          <PracticeQuestionsScreen
+            testConfig={testConfig}
+            onBack={() => handleNavigate('home')}
+          />
+        );
       default:
         return <HomeScreen onRestart={handleRestartOnboarding} onNavigate={handleNavigate} />;
     }

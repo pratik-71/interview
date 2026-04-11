@@ -14,11 +14,15 @@ import {
   Platform,
   ScrollView,
   Animated,
+  ActivityIndicator,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '../stores/themeStore';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { generateTestQuestions } from '../services/openRouter';
+import { generateTestQuestions, evaluateAnswer } from '../services/openRouter';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
 
 const { width, height } = Dimensions.get('window');
 const isSmallScreen = width < 375;
@@ -73,6 +77,7 @@ export interface TestResults {
     score: number;
     voiceScore: number;
     isAudio: boolean;
+    feedback: string;
   }>;
 }
 
@@ -103,19 +108,56 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
   const [questionTimeRemaining, setQuestionTimeRemaining] = useState(300); // 5 minutes per question
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [finalTestResults, setFinalTestResults] = useState<any>(null); // store for results modal
   const [showExitModal, setShowExitModal] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [showLoadingModal, setShowLoadingModal] = useState(true); // default true for api fetch
   const [submittedQuestions, setSubmittedQuestions] = useState<Set<number>>(new Set());
   const [currentScore, setCurrentScore] = useState<number | null>(null);
   const [showAnswerModal, setShowAnswerModal] = useState(false);
-  const [answerMode, setAnswerMode] = useState<'text' | 'upload' | 'record'>('text');
-  const [questionScores, setQuestionScores] = useState<Record<number, { score: number, voiceScore: number, isAudio: boolean }>>({});
+  const [answerMode, setAnswerMode] = useState<'text' | 'upload' | 'record'>('record');
+  const [questionScores, setQuestionScores] = useState<Record<number, { score: number, voiceScore: number, isAudio: boolean, feedback: string }>>({});
   const [permissionStatus, setPermissionStatus] = useState<'granted' | 'denied' | 'prompt'>('prompt');
+  const [isEvaluating, setIsEvaluating] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
   const [maxRecordingTime] = useState(60); // 1 minute max
+  const [timeRemaining, setTimeRemaining] = useState(testConfig?.totalQuestions ? testConfig.totalQuestions * 60 : 600);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
+  const [audioFiles, setAudioFiles] = useState<Record<number, { uri: string, mimeType: string }>>({});
+  const uploadedFileRef = useRef(uploadedFile);
+  const answersRef = useRef(answers);
+
+  const questionsRef = useRef(questions);
+  const questionScoresRef = useRef(questionScores);
+  const isSubmittedRef = useRef(isSubmitted);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => { questionsRef.current = questions; }, [questions]);
+  useEffect(() => { questionScoresRef.current = questionScores; }, [questionScores]);
+  useEffect(() => { isSubmittedRef.current = isSubmitted; }, [isSubmitted]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', nextAppState => {
+      if (nextAppState === 'background' || nextAppState === 'inactive') {
+        if (!isSubmittedRef.current && questionsRef.current.length > 0) {
+          setIsSubmitted(true);
+          isSubmittedRef.current = true;
+          const finalResults = generateFinalResults(answersRef.current, questionsRef.current, questionScoresRef.current);
+          onComplete(finalResults);
+        }
+      }
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [onComplete]);
 
   // Animation values
   const dotAnim1 = useRef(new Animated.Value(0.8)).current;
@@ -173,7 +215,7 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
   }, [showLoadingModal]);
 
   // Dynamic header height based on safe area
-  const headerHeight = responsiveSpacing(48, 56, 64) + top;
+  const headerHeight = responsiveSpacing(48, 56, 64) + insets.top;
 
   const totalQuestionsToDisplay = questions.length > 0 ? questions.length : (testConfig?.totalQuestions || 0);
   const currentQuestion = questions.length > 0 ? questions[currentQuestionIndex % questions.length] : undefined;
@@ -209,7 +251,7 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
         if (prev <= 1) {
           // Time's up - finish the test regardless of current question
           setIsSubmitted(true);
-          const finalResults = generateFinalResults(answersRef.current);
+          const finalResults = generateFinalResults(answersRef.current, questionsRef.current, questionScoresRef.current);
           onComplete(finalResults);
           return 0;
         }
@@ -220,13 +262,40 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
     return () => clearInterval(timer);
   }, [testConfig?.timeBased]);
 
-  const generateFinalResults = (finalAnswers: Record<number, string>): TestResults => {
+  useEffect(() => {
+    let recordingTimer: NodeJS.Timeout;
+    if (isRecording && !isPaused) {
+      recordingTimer = setInterval(() => {
+        setRecordingTime(prev => {
+          if (prev >= maxRecordingTime) {
+            handleStopRecording();
+            return prev;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    }
+    return () => {
+      if (recordingTimer) clearInterval(recordingTimer);
+    };
+  }, [isRecording, isPaused, maxRecordingTime]);
+
+  const generateFinalResults = (
+    finalAnswers: Record<number, string>,
+    currentQuestions: Question[],
+    currentScores: Record<number, { score: number, voiceScore: number, isAudio: boolean, feedback: string }>
+  ): TestResults => {
     const answeredCount = Object.keys(finalAnswers).length;
     let totalScore = 0;
     let voiceScoreTotal = 0;
     
-    const questionDetails = questions.map(q => {
-      const qScore = questionScores[q.id] || { score: 0, voiceScore: 0, isAudio: false };
+    // Fallbacks just in case
+    const safeQuestions = currentQuestions || questions;
+    const safeScores = currentScores || questionScores;
+    const answeredQuestionsCount = safeQuestions.length > 0 ? safeQuestions.length : (testConfig?.totalQuestions || 0);
+
+    const questionDetails = safeQuestions.map(q => {
+      const qScore = safeScores[q.id] || { score: 0, voiceScore: 0, isAudio: false, feedback: '' };
       totalScore += qScore.score;
       voiceScoreTotal += qScore.voiceScore;
       
@@ -234,21 +303,22 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
         id: q.id,
         question: q.question,
         answer: finalAnswers[q.id] || '',
-        score: qScore.score,
-        voiceScore: qScore.voiceScore,
-        isAudio: qScore.isAudio
+        score: Number(qScore.score) || 0,
+        voiceScore: Number(qScore.voiceScore) || 0,
+        isAudio: qScore.isAudio || false,
+        feedback: qScore.feedback || ''
       };
     });
 
     return {
       testType: testConfig.testType,
       difficulty: testConfig.difficulty,
-      totalQuestions: totalQuestionsToDisplay,
-      questionsAnswered: answeredCount,
-      totalMarks: totalScore,
-      voiceMarks: voiceScoreTotal,
-      maxPossibleMarks: totalQuestionsToDisplay * 10,
-      timeSpent: (testConfig.totalQuestions * 60) - timeRemaining,
+      totalQuestions: Number(answeredQuestionsCount) || 0,
+      questionsAnswered: Number(answeredCount) || 0,
+      totalMarks: Number(totalScore) || 0,
+      voiceMarks: Number(voiceScoreTotal) || 0,
+      maxPossibleMarks: (Number(answeredQuestionsCount) || 0) * 10,
+      timeSpent: ((Number(testConfig.totalQuestions) || 0) * 60) - (Number(timeRemaining) || 0),
       selectedRole: testConfig.selectedRole,
       selectedTechnologies: testConfig.selectedTechnologies,
       answers: finalAnswers,
@@ -425,86 +495,20 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
 
   const handleSelectFile = async () => {
     try {
-      // File size limit (1 minute of audio ≈ 1MB for MP3)
       const maxFileSize = 1 * 1024 * 1024; // 1MB in bytes
       
-      // Supported audio file types only
-      const supportedTypes = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/x-aac', 'audio/ogg', 'audio/x-ogg'];
-      const supportedExtensions = ['.mp3', '.wav', '.m4a', '.aac', '.ogg'];
-      
-      // Check storage space
-      const hasStorageSpace = true; // Mock check
-      if (!hasStorageSpace) {
-        Alert.alert("Storage Full", "Not enough storage space to upload files.");
-        return;
-      }
-
-      // Open file picker for audio files
-      const result = await new Promise((resolve) => {
-        // For web, use HTML file input
-        if (Platform.OS === 'web') {
-          const input = document.createElement('input');
-          input.type = 'file';
-          input.accept = supportedTypes.join(',') + ',' + supportedExtensions.map(ext => `*${ext}`).join(',');
-          input.multiple = false;
-          
-          input.onchange = (e: any) => {
-            const file = (e.target as HTMLInputElement)?.files?.[0];
-            if (file) {
-              resolve({
-                name: file.name,
-                size: file.size,
-                type: file.type,
-                uri: URL.createObjectURL(file)
-              });
-            } else {
-              resolve(null);
-            }
-          };
-          
-          input.click();
-        } else {
-          // For mobile, use a simple prompt approach
-          Alert.alert(
-            "File Selection",
-            "Please select an audio file from your device.\n\nSupported formats: MP3, WAV, M4A, AAC, OGG\nMax size: 1MB",
-            [
-              { text: "Cancel", style: "cancel" },
-              { 
-                text: "Select File", 
-                onPress: () => {
-                  // Simulate file selection for demo
-                  resolve({
-                    name: 'sample_audio.mp3',
-                    size: 850 * 1024,
-                    type: 'audio/mp3',
-                    uri: 'mock://audio.mp3'
-                  });
-                }
-              }
-            ]
-          );
-        }
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'audio/*',
+        copyToCacheDirectory: true,
       });
 
-      if (!result) {
+      if (result.canceled || !result.assets || result.assets.length === 0) {
         return; // User cancelled
       }
 
-      const file = result as any;
+      const file = result.assets[0];
       
-      // Validate file type
-      const fileExtension = file.name.toLowerCase().substring(file.name.lastIndexOf('.'));
-      if (!supportedExtensions.includes(fileExtension)) {
-        Alert.alert(
-          "Invalid File Type", 
-          "Please select an audio file. Supported formats: MP3, WAV, M4A, AAC, OGG"
-        );
-        return;
-      }
-      
-      // Validate file size
-      if (file.size > maxFileSize) {
+      if (file.size && file.size > maxFileSize) {
         Alert.alert(
           "File Too Large", 
           "Audio file must be less than 1 minute (approximately 1MB)."
@@ -512,13 +516,11 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
         return;
       }
       
-      // Start upload process
       setIsUploading(true);
       setUploadProgress(0);
       
-      console.log('File selected:', file.name, 'Size:', file.size, 'Type:', file.type);
+      console.log('File selected:', file.name, 'Size:', file.size, 'Type:', file.mimeType);
       
-      // Simulate upload progress
       const progressInterval = setInterval(() => {
         setUploadProgress(prev => {
           if (prev >= 100) {
@@ -529,12 +531,22 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
         });
       }, 200);
       
-      // Complete upload after progress
       setTimeout(() => {
         clearInterval(progressInterval);
         setUploadedFile(file.name);
         setUploadProgress(100);
         setIsUploading(false);
+        
+        if (currentQuestion) {
+          setAnswers(prev => ({
+            ...prev,
+            [currentQuestion.id]: `Audio recording uploaded: ${file.name}`
+          }));
+          setAudioFiles(prev => ({
+            ...prev,
+            [currentQuestion.id]: { uri: file.uri, mimeType: file.mimeType || 'audio/mp3' }
+          }));
+        }
         
         console.log('Audio file uploaded successfully:', file.name);
       }, 2000);
@@ -576,47 +588,111 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
 
   const handleNext = () => {
     if (isLastQuestion) {
-      handleSubmit();
+      const candidateAnswer = answers[currentQuestion?.id || 0] || '';
+      if (candidateAnswer.trim().length > 0 && !submittedQuestions.has(currentQuestion?.id || 0)) {
+        handleSubmit();
+      } else {
+        handleFinish();
+      }
     } else {
       setCurrentQuestionIndex(prev => prev + 1);
       setQuestionTimeRemaining(60);
     }
   };
 
-  const handleSubmit = () => {
+  const handleFinish = () => {
+    const finalResults = generateFinalResults(answersRef.current, questionsRef.current, questionScoresRef.current);
+    setFinalTestResults(finalResults);
+    setIsSubmitted(true);
+  };
+
+  const handleSubmit = async (overrideAnswer?: any) => {
     if (!currentQuestion) return;
-    // Mark current question as submitted
-    setSubmittedQuestions(prev => new Set(prev).add(currentQuestion.id));
     
-    // Generate mock score for this question (in real app, this would come from AI)
-    const isAudioAnswer = answers[currentQuestion.id]?.includes('Audio recording') || false;
-    const mockScore = Math.floor(Math.random() * 3) + 7; // Random score between 7-10
-    const mockVoiceScore = isAudioAnswer ? (Math.floor(Math.random() * 3) + 7) : 0;
+    // Safety check: ignore event objects from onPress
+    const safeOverride = typeof overrideAnswer === 'string' ? overrideAnswer : undefined;
     
-    setCurrentScore(mockScore);
+    const candidateAnswer = safeOverride || answers[currentQuestion.id] || '';
     
-    // Store score in detailed state
-    setQuestionScores(prev => ({
-      ...prev,
-      [currentQuestion.id]: {
-        score: mockScore,
-        voiceScore: mockVoiceScore,
-        isAudio: isAudioAnswer
-      }
-    }));
-    
-    // If this is the last question, complete the test
-    if (isLastQuestion) {
-      setIsSubmitted(true);
-      const finalResults = generateFinalResults({
-        ...answers,
-        [currentQuestion.id]: answers[currentQuestion.id]
-      });
-      onComplete(finalResults);
+    // If empty answer, we don't evaluate but we don't just return if it's the last question
+    // Actually, handleSubmit is for evaluating. We handle "finish without answer" in handleNext/Finish.
+    if (!candidateAnswer || (typeof candidateAnswer === 'string' && !candidateAnswer.trim())) {
+       if (isLastQuestion) {
+          handleFinish();
+       } else {
+          Alert.alert("Empty Answer", "Please provide an answer before moving to evaluation.");
+       }
+       return;
     }
-    
-    // Close audio modal if it was open
+
+    setIsEvaluating(true);
+    // Close audio modal immediately so user sees evaluating state
     setShowAnswerModal(false);
+    
+    try {
+      const isAudioAnswer = candidateAnswer.includes('Audio recording') || false;
+      let base64Audio = undefined;
+      let mimeType = undefined;
+
+      if (isAudioAnswer && audioFiles[currentQuestion.id]) {
+        try {
+           const fileData = audioFiles[currentQuestion.id];
+           const base64String = await FileSystem.readAsStringAsync(fileData.uri, {
+             encoding: 'base64' as any,
+           });
+           base64Audio = `data:${fileData.mimeType};base64,${base64String}`;
+           mimeType = fileData.mimeType;
+        } catch(e) {
+           console.error("Failed to read audio file:", e);
+        }
+      }
+
+      const evaluation = await evaluateAnswer(currentQuestion.question, candidateAnswer, isAudioAnswer, base64Audio, mimeType);
+      
+      const aiScore = Number(evaluation?.score) || 0;
+      const aiFeedback = evaluation?.feedback || "No feedback provided.";
+      const mockVoiceScore = isAudioAnswer ? aiScore : 0;
+      
+      setCurrentScore(aiScore);
+      
+      // Update scores ref immediately so generateFinalResults sees fresh data
+      const updatedScores = {
+        ...questionScoresRef.current,
+        [currentQuestion.id]: {
+          score: aiScore,
+          voiceScore: mockVoiceScore,
+          isAudio: isAudioAnswer,
+          feedback: aiFeedback
+        }
+      };
+
+      setQuestionScores(updatedScores);
+      questionScoresRef.current = updatedScores;
+      
+      // Also ensure answer is stored in state
+      const updatedAnswers = { ...answersRef.current, [currentQuestion.id]: candidateAnswer };
+      setAnswers(updatedAnswers);
+      answersRef.current = updatedAnswers;
+
+      // Mark current question as submitted
+      setSubmittedQuestions(prev => new Set(prev).add(currentQuestion.id));
+      
+      // If this is the last question, show results (do NOT call onComplete yet — wait for user to exit)
+      if (isLastQuestion) {
+        const finalResults = generateFinalResults(
+          updatedAnswers,
+          questionsRef.current,
+          updatedScores
+        );
+        setFinalTestResults(finalResults);
+        setIsSubmitted(true);
+        // onComplete is called when user presses "Exit to Dashboard"
+      }
+    } catch (e) {
+       Alert.alert("Evaluation Error", "Something went wrong while checking your answer. Please try again.");
+    } finally {
+       setIsEvaluating(false);
+    }
   };
 
   const formatTime = (seconds: number) => {
@@ -626,13 +702,21 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
   };
 
   const calculateFinalStats = () => {
+    // Prefer finalTestResults if available (avoids NaN from stale questionScores)
+    if (finalTestResults) {
+      const totalScore = finalTestResults.totalMarks || 0;
+      const voiceScore = finalTestResults.voiceMarks || 0;
+      const maxScore = finalTestResults.maxPossibleMarks || 1;
+      const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
+      return { totalScore, voiceScore, maxScore, percentage };
+    }
     let totalScore = 0;
     let voiceScore = 0;
     Object.values(questionScores).forEach(q => {
       totalScore += q.score;
       voiceScore += q.voiceScore;
     });
-    const maxScore = totalQuestionsToDisplay * 10;
+    const maxScore = (totalQuestionsToDisplay || 1) * 10;
     const percentage = maxScore > 0 ? (totalScore / maxScore) * 100 : 0;
     return { totalScore, voiceScore, maxScore, percentage };
   };
@@ -650,24 +734,33 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
           onRequestClose={() => {}}
         >
           <View style={styles.modalOverlay}>
-            <View style={[styles.loadingModalContent, { backgroundColor: colors.background, borderColor: colors.primary, borderWidth: 2 }]}>
-              <View style={styles.loadingIconContainer}>
-                <MaterialCommunityIcons name="loading" size={48} color={colors.primary} />
-              </View>
-              <Text style={[styles.loadingTitle, { color: colors.text }]}>
-                Generating test questions for you...
-              </Text>
-              <View style={styles.instructionsContainer}>
-                <Text style={[styles.instructionTitle, { color: colors.text }]}>Important Instructions:</Text>
-                <View style={styles.instructionItem}>
-                  <MaterialCommunityIcons name="alert" size={16} color={colors.primary} />
-                  <Text style={[styles.instructionText, { color: colors.gray }]}>If you change app, you will be marked as cheating</Text>
-                </View>
-                <View style={styles.instructionItem}>
-                  <MaterialCommunityIcons name="clock" size={16} color={colors.primary} />
-                  <Text style={[styles.instructionText, { color: colors.gray }]}>Manage your time wisely</Text>
-                </View>
-              </View>
+            <View style={[styles.modernLoadingContent, { backgroundColor: colors.background }]}>
+               <View style={styles.animationWrapper}>
+                  <Animated.View style={[styles.pulseRing, { transform: [{ scale: pulseScale }], borderColor: colors.primary }]} />
+                  <Animated.View style={[styles.pulseRing, { transform: [{ scale: pulseScale2 }], borderColor: colors.primary, opacity: 0.3 }]} />
+                  <View style={[styles.centralIcon, { backgroundColor: colors.primary }]}>
+                     <MaterialCommunityIcons name="brain" size={40} color="#000000" />
+                  </View>
+               </View>
+               
+               <Text style={[styles.modernLoadingTitle, { color: colors.text }]}>
+                 Architecting Questions...
+               </Text>
+               <View style={styles.dotsWrapper}>
+                  <Animated.View style={[styles.loadingDot, { backgroundColor: colors.primary, opacity: dotAnim1 }]} />
+                  <Animated.View style={[styles.loadingDot, { backgroundColor: colors.primary, opacity: dotAnim2 }]} />
+                  <Animated.View style={[styles.loadingDot, { backgroundColor: colors.primary, opacity: dotAnim3 }]} />
+               </View>
+
+               <View style={[styles.proTipsBox, { backgroundColor: colors.lightGray }]}>
+                  <View style={styles.proTipHeader}>
+                    <MaterialCommunityIcons name="lightbulb-on" size={16} color={colors.primary} />
+                    <Text style={[styles.proTipTitle, { color: colors.primary }]}>EXAM MODE</Text>
+                  </View>
+                  <Text style={[styles.proTipText, { color: colors.text }]}>
+                    Stay focused. Changing apps might flag your session as suspicious.
+                  </Text>
+               </View>
             </View>
           </View>
         </Modal>
@@ -711,6 +804,14 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
         </View>
 
         <View style={styles.rightHeader}>
+          {isLastQuestion && !submittedQuestions.has(currentQuestion?.id || 0) && (
+            <TouchableOpacity 
+              onPress={handleFinish}
+              style={{ marginRight: 12, backgroundColor: 'rgba(23, 208, 140, 0.1)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}
+            >
+              <Text style={{ fontSize: 13, fontWeight: '800', color: colors.primary }}>Finish</Text>
+            </TouchableOpacity>
+          )}
           {testConfig?.timeBased ? (
             <Text style={[styles.headerTotalTime, { color: colors.primary }]}>
               {formatTime(timeRemaining)}
@@ -801,59 +902,110 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
           style={[
             styles.submitButton,
             { backgroundColor: colors.primary, marginTop: 10 },
-            (!currentQuestion || !answers[currentQuestion.id] || answers[currentQuestion.id].trim().length === 0 || submittedQuestions.has(currentQuestion.id)) && styles.disabledButton
+            (isEvaluating || !currentQuestion || !answers[currentQuestion.id] || answers[currentQuestion.id].trim().length === 0 || submittedQuestions.has(currentQuestion.id)) && styles.disabledButton
           ]}
-          onPress={handleSubmit}
-          disabled={!currentQuestion || !answers[currentQuestion.id] || answers[currentQuestion.id].trim().length === 0 || submittedQuestions.has(currentQuestion.id)}
+          onPress={() => handleSubmit()}
+          disabled={isEvaluating || !currentQuestion || !answers[currentQuestion.id] || answers[currentQuestion.id].trim().length === 0 || submittedQuestions.has(currentQuestion.id)}
         >
-          <Text style={styles.submitButtonText}>
-            {isLastQuestion ? 'Submit Test' : 'Submit Question'}
-          </Text>
-          <MaterialCommunityIcons name="send" size={20} color="#000000" />
+          {isEvaluating ? (
+             <ActivityIndicator color="#000000" size="small" />
+          ) : (
+            <>
+              <Text style={styles.submitButtonText}>
+                {isLastQuestion ? 'Submit Test' : 'Submit Question'}
+              </Text>
+              <MaterialCommunityIcons name="send" size={20} color="#000000" />
+            </>
+          )}
         </TouchableOpacity>
 
-        {/* Feedback Area - MOVED INSIDE QUESTION SECTION */}
-        {currentQuestion && submittedQuestions.has(currentQuestion.id) && currentScore !== null && (
-          <View style={[styles.feedbackArea, { borderTopColor: colors.lightGray }]}>
-            <View style={styles.feedbackHeader}>
-              <Text style={[styles.feedbackTitle, { color: colors.text }]}>
-                Question {currentQuestionIndex + 1} Results
-              </Text>
-              <View style={[styles.scoreContainer, { backgroundColor: 'rgba(46, 224, 179, 0.12)' }]}>
-                <MaterialCommunityIcons name="star" size={16} color={colors.primary} />
-                <Text style={[styles.scoreText, { color: colors.primary }]}>
-                  {currentScore}/10
+        {/* Feedback Area */}
+        {currentQuestion && submittedQuestions.has(currentQuestion.id) && currentScore !== null && (() => {
+          const rawFeedback = questionScores[currentQuestion.id]?.feedback || "Awaiting feedback...";
+          const isAudioQ = questionScores[currentQuestion.id]?.isAudio;
+
+          // Parse Confidence/Clarity/Fluency from feedback string
+          const confidenceMatch = rawFeedback.match(/Confidence:\s*(\d+)\/10/i);
+          const clarityMatch = rawFeedback.match(/Clarity:\s*(\d+)\/10/i);
+          const fluencyMatch = rawFeedback.match(/Fluency:\s*(\d+)\/10/i);
+          const confidence = confidenceMatch ? parseInt(confidenceMatch[1]) : null;
+          const clarity = clarityMatch ? parseInt(clarityMatch[1]) : null;
+          const fluency = fluencyMatch ? parseInt(fluencyMatch[1]) : null;
+
+          // Strip metric lines from the main feedback body
+          const mainFeedback = rawFeedback
+            .replace(/Confidence:\s*\d+\/10[,.]?/gi, '')
+            .replace(/Clarity:\s*\d+\/10[,.]?/gi, '')
+            .replace(/Fluency:\s*\d+\/10[,.]?/gi, '')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+
+          const metricColor = (val: number) => val >= 8 ? '#22C55E' : val >= 5 ? '#F59E0B' : '#EF4444';
+
+          return (
+            <View style={[styles.feedbackArea, { borderTopColor: colors.lightGray }]}>
+              <View style={styles.feedbackHeader}>
+                <Text style={[styles.feedbackTitle, { color: colors.text }]}>
+                  Question {currentQuestionIndex + 1} Results
                 </Text>
-              </View>
-            </View>
-            
-            <View style={styles.feedbackContent}>
-              <View style={styles.feedbackSection}>
-                <Text style={[styles.feedbackSectionTitle, { color: colors.text }]}>AI Feedback</Text>
-                <View style={styles.aiFeedbackPlaceholder}>
-                  <MaterialCommunityIcons name="robot" size={24} color={colors.primary} />
-                  <Text style={[styles.aiFeedbackText, { color: colors.gray }]}>
-                    {currentScore >= 9 
-                      ? "Excellent answer! You demonstrated deep understanding and provided comprehensive explanation."
-                      : currentScore >= 7
-                      ? "Good answer! You covered the main points well. Consider adding more specific examples for better clarity."
-                      : "Your answer shows basic understanding. Try to be more detailed and provide practical examples."
-                    }
+                <View style={[styles.scoreContainer, { backgroundColor: 'rgba(46, 224, 179, 0.12)' }]}>
+                  <MaterialCommunityIcons name="star" size={16} color={colors.primary} />
+                  <Text style={[styles.scoreText, { color: colors.primary }]}>
+                    {currentScore}/10
                   </Text>
                 </View>
               </View>
-              
-              {!isLastQuestion && (
+
+              <View style={styles.feedbackContent}>
                 <View style={styles.feedbackSection}>
-                  <Text style={[styles.feedbackSectionTitle, { color: colors.text }]}>Next Steps</Text>
-                  <Text style={[styles.feedbackDescription, { color: colors.gray }]}>
-                    Click "Next" to continue with the next question, or review your answer if needed.
-                  </Text>
+                  <Text style={[styles.feedbackSectionTitle, { color: colors.text }]}>AI Feedback</Text>
+                  <View style={styles.aiFeedbackPlaceholder}>
+                    <MaterialCommunityIcons name="robot" size={24} color={colors.primary} />
+                    <Text style={[styles.aiFeedbackText, { color: colors.gray }]}>{mainFeedback}</Text>
+                  </View>
                 </View>
-              )}
+
+                {isAudioQ && (confidence !== null || clarity !== null || fluency !== null) && (
+                  <View style={{ marginTop: 16 }}>
+                    <Text style={[styles.feedbackSectionTitle, { color: colors.text, marginBottom: 10 }]}>Speech Metrics</Text>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      {confidence !== null && (
+                        <View style={{ flex: 1, backgroundColor: `${metricColor(confidence)}18`, borderRadius: 14, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: `${metricColor(confidence)}40` }}>
+                          <MaterialCommunityIcons name="shield-star" size={22} color={metricColor(confidence)} />
+                          <Text style={{ fontSize: 20, fontWeight: '800', color: metricColor(confidence), marginTop: 4 }}>{confidence}</Text>
+                          <Text style={{ fontSize: 11, color: colors.gray, fontWeight: '600', marginTop: 2 }}>Confidence</Text>
+                        </View>
+                      )}
+                      {clarity !== null && (
+                        <View style={{ flex: 1, backgroundColor: `${metricColor(clarity)}18`, borderRadius: 14, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: `${metricColor(clarity)}40` }}>
+                          <MaterialCommunityIcons name="account-voice" size={22} color={metricColor(clarity)} />
+                          <Text style={{ fontSize: 20, fontWeight: '800', color: metricColor(clarity), marginTop: 4 }}>{clarity}</Text>
+                          <Text style={{ fontSize: 11, color: colors.gray, fontWeight: '600', marginTop: 2 }}>Clarity</Text>
+                        </View>
+                      )}
+                      {fluency !== null && (
+                        <View style={{ flex: 1, backgroundColor: `${metricColor(fluency)}18`, borderRadius: 14, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: `${metricColor(fluency)}40` }}>
+                          <MaterialCommunityIcons name="waves" size={22} color={metricColor(fluency)} />
+                          <Text style={{ fontSize: 20, fontWeight: '800', color: metricColor(fluency), marginTop: 4 }}>{fluency}</Text>
+                          <Text style={{ fontSize: 11, color: colors.gray, fontWeight: '600', marginTop: 2 }}>Fluency</Text>
+                        </View>
+                      )}
+                    </View>
+                  </View>
+                )}
+
+                {!isLastQuestion && (
+                  <View style={[styles.feedbackSection, { marginTop: 12 }]}>
+                    <Text style={[styles.feedbackSectionTitle, { color: colors.text }]}>Next Steps</Text>
+                    <Text style={[styles.feedbackDescription, { color: colors.gray }]}>
+                      Click "Next" to continue with the next question.
+                    </Text>
+                  </View>
+                )}
+              </View>
             </View>
-          </View>
-        )}
+          );
+        })()}
       </View>
     </ScrollView>
       
@@ -896,9 +1048,16 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
 
             <TouchableOpacity 
               style={[styles.exitToDashboardButton, { backgroundColor: colors.primary }]}
-              onPress={() => onExit()}
+              onPress={() => {
+                // Now call onComplete to save results and navigate away
+                if (finalTestResults) {
+                  onComplete(finalTestResults);
+                } else {
+                  onExit();
+                }
+              }}
             >
-              <Text style={styles.exitToDashboardButtonText}>Exit to Dashboard</Text>
+              <Text style={styles.exitToDashboardButtonText}>Save &amp; Exit</Text>
               <MaterialCommunityIcons name="home-outline" size={24} color="#000000" />
             </TouchableOpacity>
           </View>
@@ -921,19 +1080,33 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
               Your current progress will be saved but test will be marked as incomplete.
             </Text>
             
+            {/* Submit Test option */}
+            <TouchableOpacity
+              style={[styles.modalButton, { backgroundColor: colors.primary, marginBottom: 12, width: '100%', borderRadius: 12 }]}
+              onPress={() => {
+                setShowExitModal(false);
+                const finalResults = generateFinalResults(answersRef.current, questionsRef.current, questionScoresRef.current);
+                setFinalTestResults(finalResults);
+                setIsSubmitted(true);
+                // onComplete called when user exits the results modal
+              }}
+            >
+              <Text style={[styles.exitConfirmButtonText, { textAlign: 'center' }]}>Submit &amp; View Results</Text>
+            </TouchableOpacity>
+
             <View style={styles.modalButtons}>
               <TouchableOpacity
                 style={[styles.modalButton, styles.cancelButton, { borderColor: colors.lightGray }]}
                 onPress={cancelExit}
               >
-                <Text style={[styles.cancelButtonText, { color: colors.text }]}>No</Text>
+                <Text style={[styles.cancelButtonText, { color: colors.text }]}>Continue</Text>
               </TouchableOpacity>
               
               <TouchableOpacity
-                style={[styles.modalButton, styles.exitConfirmButton, { backgroundColor: colors.primary }]}
+                style={[styles.modalButton, styles.exitConfirmButton, { backgroundColor: 'rgba(239,68,68,0.1)', borderWidth: 1, borderColor: '#EF4444' }]}
                 onPress={confirmExit}
               >
-                <Text style={styles.exitConfirmButtonText}>Exit</Text>
+                <Text style={[styles.exitConfirmButtonText, { color: '#EF4444' }]}>Exit</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1166,43 +1339,92 @@ export default function TestTakingScreen({ testConfig, onExit, onComplete }: Tes
                          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Stop</Text>
                       </TouchableOpacity>
                     </View>
+
+                    {/* Stop & Submit — builds answer text inline to avoid stale state */}
+                    <TouchableOpacity
+                      style={[
+                        {
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 10,
+                          marginTop: 20,
+                          marginHorizontal: 4,
+                          paddingVertical: 16,
+                          borderRadius: 18,
+                          backgroundColor: colors.primary,
+                          shadowColor: colors.primary,
+                          shadowOffset: { width: 0, height: 6 },
+                          shadowOpacity: 0.4,
+                          shadowRadius: 12,
+                          elevation: 8,
+                        },
+                        isEvaluating && { opacity: 0.5 }
+                      ]}
+                      onPress={() => {
+                        // Build answer text right now (don't rely on setState being flushed)
+                        const recordingAnswer = `Audio recording ready for evaluation (${formatTime(recordingTime)})`;
+                        const finalRecordingTime = recordingTime;
+                        
+                        // Proper cleanup
+                        if (isRecording) {
+                          handleStopRecording();
+                        }
+                        
+                        // Force local state update for this closure and for UI
+                        if (currentQuestion) {
+                          setAnswers(prev => ({ ...prev, [currentQuestion.id]: recordingAnswer }));
+                          answersRef.current = { ...answersRef.current, [currentQuestion.id]: recordingAnswer };
+                        }
+                        
+                        // Submit with the answer text directly (avoids stale state)
+                        handleSubmit(recordingAnswer);
+                      }}
+                      disabled={isEvaluating}
+                    >
+                      {isEvaluating ? (
+                        <>
+                          <ActivityIndicator color="#000000" size="small" />
+                          <Text style={[styles.submitButtonText, { color: '#000' }]}>Evaluating...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <MaterialCommunityIcons name="stop-circle" size={22} color="#000000" />
+                          <Text style={[styles.submitButtonText, { color: '#000', fontSize: 16 }]}>Stop &amp; Submit</Text>
+                          <MaterialCommunityIcons name="send" size={18} color="#000000" />
+                        </>
+                      )}
+                    </TouchableOpacity>
                   </View>
                 )}
               </View>
             )}
 
-            {/* Submit Button - MOVED TO VERY BOTTOM */}
-            {!isRecording && recordingTime === 0 && (uploadedFile || (currentQuestion && answers[currentQuestion.id] && (answers[currentQuestion.id].includes('Audio recording') || answers[currentQuestion.id].includes('recording ready')))) && currentQuestion && !submittedQuestions.has(currentQuestion.id) && (
+            {/* Submit Button — shown after recording stopped or file uploaded */}
+            {!isRecording && currentQuestion && !submittedQuestions.has(currentQuestion.id) && 
+              answers[currentQuestion.id] && (
+                answers[currentQuestion.id].includes('Audio recording') ||
+                answers[currentQuestion.id].includes('recording ready') ||
+                uploadedFile
+              ) && (
               <View style={styles.submitSection}>
                 <TouchableOpacity
-                  style={[styles.submitButton, { backgroundColor: colors.primary }]}
-                  onPress={handleSubmit}
+                  style={[styles.submitButton, { backgroundColor: colors.primary }, isEvaluating && styles.disabledButton]}
+                  onPress={() => handleSubmit()}
+                  disabled={isEvaluating}
                 >
-                  <Text style={styles.submitButtonText}>Submit Answer</Text>
-                  <MaterialCommunityIcons name="send" size={20} color="#000000" />
+                  {isEvaluating ? (
+                     <ActivityIndicator color="#000000" size="small" />
+                  ) : (
+                    <>
+                      <Text style={styles.submitButtonText}>Submit Answer</Text>
+                      <MaterialCommunityIcons name="send" size={20} color="#000000" />
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             )}
             
-            {/* Feedback Section - Show when answer is submitted */}
-            {currentQuestion && submittedQuestions.has(currentQuestion.id) && currentScore !== null && (
-              <View style={[styles.feedbackArea, { borderTopColor: colors.lightGray }]}>
-                <View style={styles.feedbackHeader}>
-                  <View style={[styles.scoreContainer, { backgroundColor: 'rgba(46, 224, 179, 0.12)' }]}>
-                    <MaterialCommunityIcons name="check-circle" size={16} color={colors.primary} />
-                    <Text style={[styles.scoreText, { color: colors.primary }]}>
-                      Score: {currentScore}/10
-                    </Text>
-                  </View>
-                </View>
-                <TouchableOpacity
-                  style={[styles.submitButton, { backgroundColor: colors.primary }]}
-                  onPress={() => setShowAnswerModal(false)}
-                >
-                  <Text style={styles.submitButtonText}>Submit</Text>
-                </TouchableOpacity>
-              </View>
-            )}
           </View>
         </View>
       </Modal>
@@ -1433,6 +1655,7 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#000000',
     fontSize: responsiveFontSize(14, 16, 18),
+    paddingHorizontal: responsiveSpacing(12, 16, 20),
     fontWeight: '800',
     marginRight: responsiveSpacing(6, 8, 10),
   },
@@ -1625,6 +1848,81 @@ const styles = StyleSheet.create({
     fontSize: responsiveFontSize(12, 14, 16),
     flex: 1,
     lineHeight: responsiveFontSize(18, 20, 22),
+  },
+  modernLoadingContent: {
+    padding: 32,
+    borderRadius: 32,
+    width: '85%',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.2,
+    shadowRadius: 30,
+    elevation: 20,
+  },
+  animationWrapper: {
+    width: 120,
+    height: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 2,
+  },
+  centralIcon: {
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  modernLoadingTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  dotsWrapper: {
+    flexDirection: 'row',
+    marginBottom: 32,
+  },
+  loadingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginHorizontal: 4,
+  },
+  proTipsBox: {
+    width: '100%',
+    padding: 20,
+    borderRadius: 20,
+  },
+  proTipHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 6,
+  },
+  proTipTitle: {
+    fontSize: 12,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  proTipText: {
+    fontSize: 13,
+    lineHeight: 18,
+    opacity: 0.7,
+    fontWeight: '500',
   },
   completionContainer: {
     padding: 30,

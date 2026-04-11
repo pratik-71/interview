@@ -13,14 +13,18 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "android": {
       "package": "com.pratik712.interview",
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#FFFFFF"
       },
-      "edgeToEdgeEnabled": false,
+      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },
     "ios": {
@@ -29,6 +33,11 @@
     "web": {
       "bundler": "metro",
       "output": "web"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9d6f40c6-d948-41c9-9b6c-9a1688611f6e"
+      }
     }
   }
 }

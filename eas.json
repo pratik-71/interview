@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">= 18.0.5",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://odhnuzfqltasllasrnhj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaG51emZxbHRhc2xsYXNybmhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU1MDEyMDcsImV4cCI6MjA3MTA3NzIwN30.b_ea-MeCW75RHh59APrhCACWUFmsXj-aQsswVV8hGjY",
+        "EXPO_PUBLIC_OPENROUTER_API_KEY": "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"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://odhnuzfqltasllasrnhj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaG51emZxbHRhc2xsYXNybmhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU1MDEyMDcsImV4cCI6MjA3MTA3NzIwN30.b_ea-MeCW75RHh59APrhCACWUFmsXj-aQsswVV8hGjY",
+        "EXPO_PUBLIC_OPENROUTER_API_KEY": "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"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://odhnuzfqltasllasrnhj.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kaG51emZxbHRhc2xsYXNybmhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU1MDEyMDcsImV4cCI6MjA3MTA3NzIwN30.b_ea-MeCW75RHh59APrhCACWUFmsXj-aQsswVV8hGjY",
+        "EXPO_PUBLIC_OPENROUTER_API_KEY": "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"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

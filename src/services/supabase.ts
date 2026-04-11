@@ -1,11 +1,19 @@
-import 'react-native-url-polyfill/auto';
+// URL polyfill is no longer needed in modern React Native (0.74+)
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.warn('⚠️ Supabase environment variables are missing! Authentication will fail.');
+}
+
+export const supabase = createClient(
+  supabaseUrl || 'https://MISSING_SUPABASE_URL.supabase.co',
+  supabaseAnonKey || 'MISSING_KEY',
+  {
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,
@@ -13,6 +21,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: false,
   },
 });
+
 
 export const saveTestResult = async (userId: string, results: any) => {
   const { data, error } = await supabase

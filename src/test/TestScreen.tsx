@@ -110,7 +110,11 @@ export default function TestScreen({ onNavigate, config }: TestScreenProps) {
       ...testOptions
     };
     
-    onNavigate('testTaking', fullConfig);
+    if (fullConfig.mode === 'practice') {
+      onNavigate('practiceQuestions', fullConfig);
+    } else {
+      onNavigate('testTaking', fullConfig);
+    }
   };
 
   const handleBack = () => {
@@ -235,6 +239,7 @@ export default function TestScreen({ onNavigate, config }: TestScreenProps) {
         visible={isConfigModalOpen}
         onClose={() => setIsConfigModalOpen(false)}
         onStartTest={handleStartTest}
+        mode={config?.mode}
       />
     </View>
   );

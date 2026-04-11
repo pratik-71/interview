@@ -30,6 +30,7 @@ interface TestConfigModalProps {
     totalQuestions: number;
     timeBased: boolean;
   }) => void;
+  mode?: 'practice' | 'test';
 }
 
 const difficulties: { value: Difficulty; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
@@ -39,7 +40,7 @@ const difficulties: { value: Difficulty; label: string; icon: keyof typeof Mater
   { value: 'expert', label: 'Expert', icon: 'emoticon-devil-outline' },
 ];
 
-export default function TestConfigModal({ visible, onClose, onStartTest }: TestConfigModalProps) {
+export default function TestConfigModal({ visible, onClose, onStartTest, mode }: TestConfigModalProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [selectedDifficulty, setSelectedDifficulty] = React.useState<Difficulty>('medium');
@@ -49,8 +50,8 @@ export default function TestConfigModal({ visible, onClose, onStartTest }: TestC
   const handleStartTest = () => {
     onStartTest({
       difficulty: selectedDifficulty,
-      totalQuestions,
-      timeBased,
+      totalQuestions: mode === 'practice' ? 50 : totalQuestions, // default for practice
+      timeBased: mode === 'practice' ? false : timeBased,
     });
     onClose();
   };
@@ -121,45 +122,47 @@ export default function TestConfigModal({ visible, onClose, onStartTest }: TestC
               })}
             </View>
 
-            <View style={styles.row}>
-              <View style={styles.counterSection}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Questions</Text>
-                <View style={styles.questionCounter}>
+            {mode !== 'practice' && (
+              <View style={styles.row}>
+                <View style={styles.counterSection}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>Questions</Text>
+                  <View style={styles.questionCounter}>
+                    <TouchableOpacity
+                      style={[styles.counterButton, { backgroundColor: colors.lightGray }]}
+                      onPress={() => setTotalQuestions(Math.max(5, totalQuestions - 5))}
+                    >
+                      <MaterialCommunityIcons name="minus" size={18} color={colors.text} />
+                    </TouchableOpacity>
+                    <Text style={[styles.questionCount, { color: colors.text }]}>{totalQuestions}</Text>
+                    <TouchableOpacity
+                      style={[styles.counterButton, { backgroundColor: colors.lightGray }]}
+                      onPress={() => setTotalQuestions(Math.min(25, totalQuestions + 5))}
+                    >
+                      <MaterialCommunityIcons name="plus" size={18} color={colors.text} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View style={styles.toggleSection}>
+                  <Text style={[styles.sectionTitle, { color: colors.text }]}>Time Limit</Text>
                   <TouchableOpacity
-                    style={[styles.counterButton, { backgroundColor: colors.lightGray }]}
-                    onPress={() => setTotalQuestions(Math.max(5, totalQuestions - 5))}
+                    style={[
+                      styles.toggle,
+                      { backgroundColor: timeBased ? colors.primary : colors.lightGray },
+                    ]}
+                    onPress={() => setTimeBased(!timeBased)}
+                    activeOpacity={0.8}
                   >
-                    <MaterialCommunityIcons name="minus" size={18} color={colors.text} />
-                  </TouchableOpacity>
-                  <Text style={[styles.questionCount, { color: colors.text }]}>{totalQuestions}</Text>
-                  <TouchableOpacity
-                    style={[styles.counterButton, { backgroundColor: colors.lightGray }]}
-                    onPress={() => setTotalQuestions(Math.min(25, totalQuestions + 5))}
-                  >
-                    <MaterialCommunityIcons name="plus" size={18} color={colors.text} />
+                    <View
+                      style={[
+                        styles.toggleKnob,
+                        { left: timeBased ? 28 : 4 }
+                      ]}
+                    />
                   </TouchableOpacity>
                 </View>
               </View>
-
-              <View style={styles.toggleSection}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Time Limit</Text>
-                <TouchableOpacity
-                  style={[
-                    styles.toggle,
-                    { backgroundColor: timeBased ? colors.primary : colors.lightGray },
-                  ]}
-                  onPress={() => setTimeBased(!timeBased)}
-                  activeOpacity={0.8}
-                >
-                  <View
-                    style={[
-                      styles.toggleKnob,
-                      { left: timeBased ? 28 : 4 }
-                    ]}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
+            )}
 
             <View style={[styles.infoBox, { borderColor: colors.primary, borderWidth: 1 }]}>
                <MaterialCommunityIcons name="information-outline" size={18} color={colors.primary} />
