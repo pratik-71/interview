@@ -603,7 +603,7 @@ const styles = StyleSheet.create({
   newsDateBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   newsDateText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase' },
   bottomBarContainer: { position: 'absolute', bottom: 12, left: 20, right: 20, zIndex: 100 },
-  bottomBar: { flexDirection: 'row', borderRadius: 32, height: 64, alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10, borderWidth: 1.5, borderColor: '#00000010' },
+  bottomBar: { flexDirection: 'row', borderRadius: 32, height: 64, alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20, elevation: 10, borderWidth: 2, borderColor: '#292a2bff' },
   navItem: { width: 50, height: 50, justifyContent: 'center', alignItems: 'center', position: 'relative' },
   activeDot: { position: 'absolute', bottom: 6, width: 4, height: 4, borderRadius: 2 },
   

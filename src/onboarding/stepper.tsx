@@ -137,6 +137,7 @@ export default function StepperScreen({ onComplete, onBack }: StepperScreenProps
       }
       setCurrentStep(currentStep + 1);
     } else {
+      // Step 3 Completion
       onComplete(formData);
     }
   };

@@ -10,18 +10,25 @@ import {
   Dimensions,
   Image,
   Platform,
+  Switch,
+  Alert,
 } from 'react-native';
-import { useColors } from '../stores/themeStore';
+import { useColors, useTheme } from '../stores/themeStore';
 import { useAuthStore } from '../stores/authStore';
-import { MaterialCommunityIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { MaterialCommunityIcons, Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
 
 import { supabase, fetchUserStats } from '../services/supabase';
+import FeedbackModal from '../common/FeedbackModal';
 
 const { width } = Dimensions.get('window');
 
 export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const colors = useColors();
+  const { isDark, toggleTheme } = useTheme();
   const { user, signOut } = useAuthStore();
+
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [isFeedbackVisible, setFeedbackVisible] = useState(false);
 
   const [profileData, setProfileData] = useState({
     name: 'Loading...',
@@ -94,26 +101,47 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
       title: 'Account Settings',
       items: [
         { id: 'edit', title: 'Edit Profile', icon: 'account-edit-outline', color: '#6366F1' },
-        { id: 'resume', title: 'My Resumes', icon: 'file-document-outline', color: '#10B981' },
-        { id: 'stats', title: 'Detailed Analytics', icon: 'chart-bar', color: '#F59E0B' },
       ]
     },
     {
       title: 'Preferences',
       items: [
         { id: 'notif', title: 'Notifications', icon: 'bell-outline', color: '#EC4899' },
-        { id: 'security', title: 'Security', icon: 'shield-lock-outline', color: '#64748B' },
-        { id: 'theme', title: 'Theme Settings', icon: 'palette-outline', color: '#8B5CF6' },
+        { id: 'theme', title: 'Theme Mode', icon: 'palette-outline', color: '#8B5CF6' },
       ]
     },
     {
       title: 'Support',
       items: [
         { id: 'help', title: 'Help Center', icon: 'help-circle-outline', color: '#0EA5E9' },
-        { id: 'privacy', title: 'Privacy Policy', icon: 'lock-outline', color: '#94A3B8' },
       ]
     }
   ];
+
+  const handleMenuPress = (id: string) => {
+    switch (id) {
+      case 'edit':
+        onNavigate('onboarding');
+        break;
+      case 'resume':
+        onNavigate('resume');
+        break;
+      case 'stats':
+        onNavigate('analytics');
+        break;
+      case 'security':
+        Alert.alert("Security", "Security settings coming soon.");
+        break;
+      case 'help':
+        setFeedbackVisible(true);
+        break;
+      case 'privacy':
+        Alert.alert("Privacy", "Our privacy policy is being updated.");
+        break;
+      default:
+        break;
+    }
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
@@ -173,12 +201,31 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
                   <TouchableOpacity 
                     key={item.id} 
                     style={[styles.menuItem, iIndex === section.items.length - 1 && { borderBottomWidth: 0 }]}
+                    onPress={() => item.id !== 'notif' && item.id !== 'theme' && handleMenuPress(item.id)}
+                    activeOpacity={0.7}
                   >
                     <View style={[styles.menuIconContainer, { backgroundColor: item.color + '15' }]}>
                       <MaterialCommunityIcons name={item.icon as any} size={22} color={item.color} />
                     </View>
                     <Text style={[styles.menuItemText, { color: colors.text }]}>{item.title}</Text>
-                    <MaterialCommunityIcons name="chevron-right" size={20} color={colors.gray} />
+                    
+                    {item.id === 'notif' ? (
+                      <Switch 
+                        value={notificationsEnabled} 
+                        onValueChange={setNotificationsEnabled}
+                        trackColor={{ false: '#767577', true: colors.primary }}
+                        thumbColor={Platform.OS === 'ios' ? undefined : '#f4f3f4'}
+                      />
+                    ) : item.id === 'theme' ? (
+                      <Switch 
+                        value={isDark} 
+                        onValueChange={toggleTheme}
+                        trackColor={{ false: '#767577', true: colors.primary }}
+                        thumbColor={Platform.OS === 'ios' ? undefined : '#f4f3f4'}
+                      />
+                    ) : (
+                      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.gray} />
+                    )}
                   </TouchableOpacity>
                 ))}
               </View>
@@ -222,6 +269,11 @@ export default function ProfileScreen({ onNavigate }: { onNavigate: (tab: string
           </TouchableOpacity>
         </View>
       </View>
+
+      <FeedbackModal 
+        isVisible={isFeedbackVisible} 
+        onClose={() => setFeedbackVisible(false)} 
+      />
     </SafeAreaView>
   );
 }
@@ -447,8 +499,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 10,
-    borderWidth: 1.5,
-    borderColor: '#00000010',
+    borderWidth: 2,
+    borderColor: '#292a2bff',
   },
   navItem: {
     width: 50,

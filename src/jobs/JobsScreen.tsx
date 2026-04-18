@@ -764,8 +764,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 10,
-    borderWidth: 1.5,
-    borderColor: '#00000010',
+    borderWidth: 2,
+    borderColor: '#292a2bff',
   },
   navItem: {
     width: 40,

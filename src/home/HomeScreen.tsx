@@ -123,100 +123,121 @@ export default function HomeScreen({ onRestart, onNavigate }: { onRestart: () =>
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        <Animated.View style={[
-          styles.welcomeSection, 
-          { 
-            opacity: fadeAnim,
-            transform: [{ translateY: slideAnim }]
-          }
-        ]}>
-          <View style={styles.headerTop}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Image 
-                source={require('../../assets/logo.png')} 
-                style={{ width: 44, height: 44, borderRadius: 12 }} 
-                resizeMode="contain"
-              />
-              <View>
-                <Text style={styles.greetingText}>{greeting},</Text>
-                <Text style={[styles.userName, { color: colors.text, fontSize: 20 }]}>levelUP</Text>
+        <View style={[styles.headerContainer, { backgroundColor: colors.primary }]}>
+          <Animated.View style={[
+            styles.welcomeSection, 
+            { 
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }]
+            }
+          ]}>
+            <View style={styles.headerTop}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                <View style={[styles.logoWrapper, { backgroundColor: '#FFFFFF' }]}>
+                  <Image 
+                    source={require('../../assets/logo.png')} 
+                    style={styles.headerLogo} 
+                    resizeMode="contain"
+                  />
+                </View>
+                <View>
+                  <Text style={[styles.greetingText, { color: 'rgba(255,255,255,0.8)' }]}>{greeting},</Text>
+                  <Text style={[styles.userName, { color: '#FFFFFF' }]}>LevelUP</Text>
+                </View>
+              </View>
+              <TouchableOpacity style={[styles.notifBtn, { borderColor: 'rgba(255,255,255,0.3)' }]}>
+                <MaterialCommunityIcons name="bell-outline" size={24} color="#FFFFFF" />
+                <View style={[styles.notifDot, { backgroundColor: '#FFFFFF', borderColor: colors.primary }]} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={[styles.quoteCard, { backgroundColor: 'rgba(255,255,255,0.12)', borderLeftWidth: 3, borderLeftColor: '#FFFFFF' }]}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                <MaterialCommunityIcons name="format-quote-open" size={18} color="#FFFFFF" />
+                <Text style={[styles.quoteText, { color: '#FFFFFF' }]}>{dailyQuote}</Text>
               </View>
             </View>
-          </View>
-
-          <View style={[styles.quoteContainer, { backgroundColor: colors.lightGray }]}>
-            <View style={styles.quoteBar} />
-            <Text style={[styles.dailyQuoteText, { color: colors.text }]}>"{dailyQuote}"</Text>
-          </View>
-        </Animated.View>
+          </Animated.View>
+        </View>
 
         <View style={styles.mainContent}>
-          <View style={[styles.streakCard, { backgroundColor: colors.lightGray }]}>
+          <View style={[styles.streakCard, { backgroundColor: '#1E293B' }]}>
             <View style={styles.streakInfo}>
               <View>
-                <Text style={[styles.streakTitle, { color: colors.text }]}>{streak} Day Streak</Text>
-                <Text style={styles.streakSub}>Learning every day</Text>
+                <Text style={[styles.streakTitle, { color: '#FFFFFF' }]}>{streak} Day Streak</Text>
+                <Text style={[styles.streakSub, { color: '#94A3B8' }]}>Keep the momentum today!</Text>
               </View>
-              <MaterialCommunityIcons name="fire" size={32} color="#FF9933" />
-            </View>
-            <View style={[styles.progressBar, { backgroundColor: 'rgba(255,255,255,0.05)' }]}>
-              <View style={[styles.progressFill, { width: `${(streak / 30) * 100}%`, backgroundColor: colors.primary }]} />
+              <View style={styles.streakIconBox}>
+                <MaterialCommunityIcons name="fire" size={32} color="#FF9933" />
+              </View>
             </View>
           </View>
 
           <Text style={styles.sectionHeading}>levelUP Hub</Text>
           
           <View style={styles.gridContainer}>
-            {/* BUTTON 1: PRACTISE INTERVIEW */}
+            {/* BUTTON 1: PRACTICE */}
             <TouchableOpacity 
-              style={[styles.actionBtn, { backgroundColor: colors.lightGray, borderColor: colors.primary, borderWidth: 1 }]}
+              style={[styles.premiumBtn, { backgroundColor: '#ECFDF5', borderColor: '#D1FAE5', borderWidth: 1 }]}
               onPress={() => handlePractisePress()}
               activeOpacity={0.7}
             >
-              <View style={[styles.iconContainer, { backgroundColor: 'rgba(23, 208, 140, 0.1)' }]}>
-                <MaterialCommunityIcons name="microphone" size={rs(32)} color={colors.primary} />
+              <View style={[styles.btnIconBox, { backgroundColor: '#FFFFFF' }]}>
+                <MaterialCommunityIcons name="microphone" size={24} color={colors.primary} />
               </View>
-              <Text style={[styles.btnText, { color: colors.text }]}>Practice</Text>
-              <Text style={{ fontSize: 10, color: colors.gray, marginTop: 4 }}>Role Based Mock</Text>
+              <View style={styles.btnContent}>
+                <Text style={[styles.btnTitle, { color: '#064E3B' }]}>Practice Interview</Text>
+                <Text style={[styles.btnSub, { color: '#059669' }]}>Role-based practice</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color="#059669" />
             </TouchableOpacity>
 
             {/* BUTTON 2: TAKE TEST */}
             <TouchableOpacity 
-              style={[styles.actionBtn, { backgroundColor: colors.lightGray }]}
+              style={[styles.premiumBtn, { backgroundColor: '#F0FDF4', borderColor: '#DCFCE7', borderWidth: 1 }]}
               onPress={() => onNavigate('test')}
               activeOpacity={0.7}
             >
-              <View style={[styles.iconContainer, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
-                <MaterialCommunityIcons name="clipboard-list" size={rs(32)} color="#10B981" />
+              <View style={[styles.btnIconBox, { backgroundColor: '#FFFFFF' }]}>
+                <MaterialCommunityIcons name="clipboard-check-outline" size={24} color="#10B981" />
               </View>
-              <Text style={[styles.btnText, { color: colors.text }]}>Take Test</Text>
-              <Text style={{ fontSize: 10, color: colors.gray, marginTop: 4 }}>Official Assessment</Text>
+              <View style={styles.btnContent}>
+                <Text style={[styles.btnTitle, { color: '#064E3B' }]}>Take test</Text>
+                <Text style={[styles.btnSub, { color: '#16A34A' }]}>Test your knowledge</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color="#16A34A" />
             </TouchableOpacity>
 
             {/* BUTTON 3: ASK AI */}
             <TouchableOpacity 
-              style={[styles.actionBtn, { backgroundColor: colors.lightGray }]}
+              style={[styles.premiumBtn, { backgroundColor: '#F5F3FF', borderColor: '#EDE9FE', borderWidth: 1 }]}
               onPress={() => onNavigate('askAI')}
               activeOpacity={0.7}
             >
-              <View style={[styles.iconContainer, { backgroundColor: 'rgba(139, 92, 246, 0.1)' }]}>
-                <MaterialCommunityIcons name="brain" size={rs(32)} color="#8B5CF6" />
+              <View style={[styles.btnIconBox, { backgroundColor: '#FFFFFF' }]}>
+                <MaterialCommunityIcons name="auto-fix" size={24} color="#8B5CF6" />
               </View>
-              <Text style={[styles.btnText, { color: colors.text }]}>Ask AI</Text>
-              <Text style={{ fontSize: 10, color: colors.gray, marginTop: 4 }}>Smart Assistant</Text>
+              <View style={styles.btnContent}>
+                <Text style={[styles.btnTitle, { color: '#4C1D95' }]}>AI Assistant</Text>
+                <Text style={[styles.btnSub, { color: '#7C3AED' }]}>Instant career help</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color="#7C3AED" />
             </TouchableOpacity>
 
-            {/* BUTTON 4: PERFORMANCE INSIGHTS */}
+            {/* BUTTON 4: INSIGHTS */}
             <TouchableOpacity 
-              style={[styles.actionBtn, { backgroundColor: colors.lightGray }]}
+              style={[styles.premiumBtn, { backgroundColor: '#FFF1F2', borderColor: '#FFE4E6', borderWidth: 1 }]}
               onPress={() => onNavigate('analytics')}
               activeOpacity={0.7}
             >
-              <View style={[styles.iconContainer, { backgroundColor: 'rgba(236, 72, 153, 0.1)' }]}>
-                <MaterialCommunityIcons name="chart-box" size={rs(32)} color="#EC4899" />
+              <View style={[styles.btnIconBox, { backgroundColor: '#FFFFFF' }]}>
+                <MaterialCommunityIcons name="chart-line-variant" size={24} color="#EC4899" />
               </View>
-              <Text style={[styles.btnText, { color: colors.text }]}>Insights</Text>
-              <Text style={{ fontSize: 10, color: colors.gray, marginTop: 4 }}>Performance Data</Text>
+              <View style={styles.btnContent}>
+                <Text style={[styles.btnTitle, { color: '#881337' }]}> Analytics</Text>
+                <Text style={[styles.btnSub, { color: '#E11D48' }]}>Track your journey</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color="#E11D48" />
             </TouchableOpacity>
           </View>
           
@@ -226,7 +247,7 @@ export default function HomeScreen({ onRestart, onNavigate }: { onRestart: () =>
 
       {/* Persistent Bottom Bar */}
       <View style={styles.bottomBarContainer}>
-        <View style={[styles.bottomBar, { backgroundColor: colors.lightGray, borderColor: '#FFFFFF', borderWidth: 1.5 }]}>
+        <View style={[styles.bottomBar, { backgroundColor: colors.lightGray, borderColor: '#292a2bff', borderWidth: 2 }]}>
           <TouchableOpacity style={styles.navItem} onPress={() => onNavigate('home')}>
             <MaterialCommunityIcons name="home-variant" size={26} color={colors.primary} />
             <View style={[styles.activeDot, { backgroundColor: colors.primary }]} />
@@ -263,7 +284,7 @@ const rs = (size: number) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingTop: responsiveSpacing(26, 25, 30),
+    backgroundColor: '#F1F5F9',
   },
   scrollView: {
     flex: 1,
@@ -271,34 +292,62 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 110,
   },
+  headerContainer: {
+    borderBottomLeftRadius: 40,
+    borderBottomRightRadius: 40,
+    overflow: 'hidden',
+  },
   welcomeSection: {
     paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 20,
+    paddingTop: 36,
+    paddingBottom: 40,
   },
   headerTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
-  greetingText: {
-    fontSize: 14,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  userName: {
-    fontSize: 24,
-    fontWeight: '800',
-  },
-  notificationIcon: {
-    width: 44,
-    height: 44,
+  logoWrapper: {
+    width: 38,
+    height: 38,
     borderRadius: 14,
+    padding: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  notificationBadge: {
+  headerLogo: {
+    width: '100%',
+    height: '100%',
+  },
+  greetingText: {
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  userName: {
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  notifBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  notifDot: {
     position: 'absolute',
     top: 12,
     right: 12,
@@ -306,49 +355,51 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 4,
     borderWidth: 2,
-    borderColor: '#020617',
+    borderColor: '#F8FAFC',
   },
-  quoteContainer: {
-    borderRadius: 18,
-    padding: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
+  quoteCard: {
+    padding: 20,
+    borderRadius: 16,
   },
-  quoteBar: {
-    width: 3,
-    height: 30,
-    backgroundColor: '#17D08C',
-    borderRadius: 2,
-    marginRight: 16,
-  },
-  dailyQuoteText: {
+  quoteText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '500',
-    lineHeight: 20,
+    lineHeight: 22,
     fontStyle: 'italic',
   },
   mainContent: {
     paddingHorizontal: 24,
+    paddingBottom: 20,
   },
   streakCard: {
+    borderRadius: 24,
+    padding: 24,
+    marginTop: -20,
+    marginBottom: 32,
+  },
+  streakIconBox: {
+    width: 60,
+    height: 60,
     borderRadius: 20,
-    padding: 20,
-    marginBottom: 20,
+    backgroundColor: 'rgba(255, 153, 51, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   streakInfo: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 0,
   },
   streakTitle: {
     fontSize: 20,
     fontWeight: '800',
   },
   streakSub: {
-    fontSize: 12,
+    fontSize: 14,
     color: '#64748B',
+    fontWeight: '500',
   },
   progressBar: {
     width: '100%',
@@ -361,73 +412,61 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
-    letterSpacing: 1,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginBottom: 16,
     marginLeft: 4,
   },
   gridContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     gap: 12,
   },
-  actionBtn: {
-    width: '48%',
-    borderRadius: 24,
-    padding: 20,
-    alignItems: 'flex-start',
-    minHeight: 150,
+  premiumBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    borderRadius: 16,
   },
-  iconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
+  btnIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
+    marginRight: 16,
   },
-  btnText: {
+  btnContent: {
+    flex: 1,
+  },
+  btnTitle: {
     fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 22,
+    fontWeight: '700',
   },
-  onboardingReset: {
-    marginTop: 40,
-    padding: 20,
-    alignItems: 'center',
-  },
-  onboardingResetText: {
+  btnSub: {
     fontSize: 12,
-    color: '#334155',
+    color: '#64748B',
   },
   bottomBarContainer: {
     position: 'absolute',
     bottom: 12,
-    left: 20,
-    right: 20,
+    left: 24,
+    right: 24,
     zIndex: 100,
   },
   bottomBar: {
     flexDirection: 'row',
-    borderRadius: 32,
+    borderRadius: 44,
     height: 64,
     alignItems: 'center',
     justifyContent: 'space-around',
     paddingHorizontal: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
-    borderWidth: 1.5,
-    borderColor: '#00000010',
+    borderWidth: 2,
+    borderColor: '#292a2bff',
   },
   navItem: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
@@ -447,7 +486,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingVertical: 15,
+    paddingVertical: 25,
   },
   modalBackBtn: {
     width: 40,

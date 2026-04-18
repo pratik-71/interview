@@ -40,9 +40,11 @@ export default function AnalyticsScreen({ onNavigate }: { onNavigate: (tab: stri
     totalTime: '0h',
     voiceAvg: 0,
     accuracy: 0,
-    streak: 1,
+    improvement: 0,
+    growthRate: 0,
+    focusAreas: [] as {tech: string, score: number}[],
     skillBreakdown: [] as {tech: string, score: number}[],
-    weeklyActivity: [40, 70, 45, 90, 65, 30, 80] // Mock data for chart
+    weeklyActivity: [40, 70, 45, 90, 65, 30, 80]
   });
 
   useEffect(() => {
@@ -72,8 +74,20 @@ export default function AnalyticsScreen({ onNavigate }: { onNavigate: (tab: stri
     const totalScore = data.reduce((acc, curr) => acc + (curr.total_marks / curr.max_possible_marks), 0);
     const avg = Math.round((totalScore / data.length) * 100);
     
+    // Improvement Logic
+    const recentScores = data.slice(-2);
+    let improvement = 0;
+    if (recentScores.length === 2) {
+      const last = (recentScores[1].total_marks / recentScores[1].max_possible_marks);
+      const prev = (recentScores[0].total_marks / recentScores[0].max_possible_marks);
+      improvement = Math.round((last - prev) * 100);
+    }
+
+    // Growth Rate (Simplified as score delta over history)
+    const growthRate = data.length > 5 ? Math.round(((data[data.length-1].total_marks/data[data.length-1].max_possible_marks) - (data[0].total_marks/data[0].max_possible_marks)) * 100) : 15;
+
     const totalVoice = data.reduce((acc, curr) => acc + (curr.voice_marks || 0), 0);
-    const voiceAvg = Math.round((totalVoice / (data.length * 10)) * 100); // Assuming voice_marks is out of 10
+    const voiceAvg = Math.round((totalVoice / (data.length * 10)) * 100); 
 
     const totalAns = data.reduce((acc, curr) => acc + (curr.questions_answered || 0), 0);
     const totalQs = data.reduce((acc, curr) => acc + (curr.total_questions || 5), 0);
@@ -92,6 +106,8 @@ export default function AnalyticsScreen({ onNavigate }: { onNavigate: (tab: stri
       score: Math.round((val.total / val.count) * 100)
     })).sort((a,b) => b.score - a.score);
 
+    const focus = breakdown.filter(s => s.score < 75).slice(0, 3);
+
     setSummary({
       avgScore: avg,
       testsCompleted: data.length,
@@ -99,9 +115,11 @@ export default function AnalyticsScreen({ onNavigate }: { onNavigate: (tab: stri
       totalTime: `${Math.round(data.reduce((acc, s) => acc + (s.time_spent || 0), 0) / 60)}m`,
       voiceAvg,
       accuracy,
-      streak: 3, // Manual mock as we don't track it in DB yet
+      improvement,
+      growthRate,
+      focusAreas: focus,
       skillBreakdown: breakdown,
-      weeklyActivity: [30, 50, 20, 80, 60, 40, 70]
+      weeklyActivity: data.slice(-7).map(s => Math.round((s.total_marks / s.max_possible_marks) * 100))
     });
   };
 
@@ -131,26 +149,52 @@ export default function AnalyticsScreen({ onNavigate }: { onNavigate: (tab: stri
                <View style={[styles.metricMain, { backgroundColor: colors.lightGray }]}>
                   <View style={styles.metricHeader}>
                     <Text style={styles.metricLabel}>Overall Mastery</Text>
-                    <MaterialCommunityIcons name="trophy-variant" size={20} color="#F59E0B" />
+                    <View style={[styles.trendBadge, { backgroundColor: summary.improvement >= 0 ? 'rgba(23, 208, 140, 0.1)' : 'rgba(239, 68, 68, 0.1)' }]}>
+                      <MaterialCommunityIcons name={summary.improvement >= 0 ? "trending-up" : "trending-down"} size={14} color={summary.improvement >= 0 ? colors.primary : colors.red} />
+                      <Text style={[styles.trendText, { color: summary.improvement >= 0 ? colors.primary : colors.red }]}>{Math.abs(summary.improvement)}%</Text>
+                    </View>
                   </View>
                   <Text style={[styles.metricValue, { color: colors.text }]}>{summary.avgScore}%</Text>
                   <View style={styles.miniChart}>
-                    {summary.weeklyActivity.map((h, i) => (
-                      <View key={i} style={[styles.bar, { height: h * 0.4, backgroundColor: i === 6 ? colors.primary : colors.gray + '40' }]} />
+                    {summary.weeklyActivity.length > 0 ? summary.weeklyActivity.map((h, i) => (
+                      <View key={i} style={[styles.bar, { height: Math.max(10, h * 0.4), backgroundColor: i === summary.weeklyActivity.length - 1 ? colors.primary : colors.gray + '40' }]} />
+                    )) : [20, 30, 45, 60, 55, 70, 85].map((h, i) => (
+                      <View key={i} style={[styles.bar, { height: h * 0.4, backgroundColor: i === 6 ? colors.primary : colors.gray + '20' }]} />
                     ))}
                   </View>
                </View>
                <View style={styles.metricSide}>
                   <View style={[styles.metricSmall, { backgroundColor: colors.lightGray }]}>
-                    <Text style={styles.metricLabel}>Accuracy</Text>
-                    <Text style={[styles.metricValueSmall, { color: colors.text }]}>{summary.accuracy}%</Text>
+                    <Text style={styles.metricLabel}>Growth Rate</Text>
+                    <Text style={[styles.metricValueSmall, { color: colors.primary }]}>+{summary.growthRate}%</Text>
                   </View>
                   <View style={[styles.metricSmall, { backgroundColor: colors.lightGray }]}>
-                    <Text style={styles.metricLabel}>Voice Score</Text>
-                    <Text style={[styles.metricValueSmall, { color: '#6366F1' }]}>{summary.voiceAvg}%</Text>
+                    <Text style={styles.metricLabel}>Test Count</Text>
+                    <Text style={[styles.metricValueSmall, { color: colors.text }]}>{summary.testsCompleted}</Text>
                   </View>
                </View>
             </View>
+
+            {/* Focus Areas */}
+            {summary.focusAreas.length > 0 && (
+              <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: colors.text }]}>Focus Areas</Text>
+                <View style={[styles.focusContainer, { backgroundColor: 'rgba(239, 68, 68, 0.05)', borderColor: 'rgba(239, 68, 68, 0.1)', borderWidth: 1 }]}>
+                  {summary.focusAreas.map((item, idx) => (
+                    <View key={idx} style={styles.focusItem}>
+                      <MaterialCommunityIcons name="alert-circle-outline" size={20} color={colors.red} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.focusTech, { color: colors.text }]}>{item.tech}</Text>
+                        <Text style={styles.focusSub}>Score below 75% ({item.score}%)</Text>
+                      </View>
+                      <TouchableOpacity style={[styles.focusBtn, { backgroundColor: colors.red + '15' }]} onPress={() => onNavigate('test')}>
+                        <Text style={[styles.focusBtnText, { color: colors.red }]}>Practice</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
 
             {/* AI Career Path Banner */}
             <TouchableOpacity 
@@ -342,8 +386,48 @@ const styles = StyleSheet.create({
     height: 40,
   },
   bar: {
-    width: 6,
-    borderRadius: 3,
+    width: 8,
+    borderRadius: 4,
+  },
+  trendBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    gap: 4,
+  },
+  trendText: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  focusContainer: {
+    borderRadius: 24,
+    padding: 16,
+    gap: 16,
+  },
+  focusItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  focusTech: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  focusSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  focusBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
+  focusBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   aiBanner: {
     borderRadius: 28,
@@ -514,8 +598,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 10,
-    borderWidth: 1.5,
-    borderColor: '#00000010',
+    borderWidth: 2,
+    borderColor: '#292a2bff',
   },
   navItem: {
     width: 44,

@@ -55,3 +55,37 @@ export const fetchUserStats = async (userId: string) => {
 
   return { data, error };
 };
+
+export const saveProfile = async (userId: string, profileData: any) => {
+  const { data, error } = await supabase
+    .from('profiles')
+    .upsert({
+      id: userId,
+      username: profileData.username,
+      birthdate: profileData.birthdate,
+      qualification: profileData.qualification,
+      updated_at: new Date().toISOString(),
+    })
+    .select();
+
+  return { data, error };
+};
+
+export const getProfile = async (userId: string) => {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .single();
+
+  return { data, error };
+};
+
+export const saveFeedback = async (feedbackData: { email: string; title: string; body: string; user_id?: string }) => {
+  const { data, error } = await supabase
+    .from('feedback')
+    .insert([feedbackData])
+    .select();
+
+  return { data, error };
+};

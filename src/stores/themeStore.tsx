@@ -1,14 +1,13 @@
-import React, { createContext, useContext, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { ThemeColors } from '../types/theme';
-
-// Debug logging to track theme store loading
-console.log('🔍 ThemeStore loading...');
 
 interface ThemeContextType {
   colors: ThemeColors;
+  isDark: boolean;
+  toggleTheme: () => void;
 }
 
-const themeColors: ThemeColors = {
+const lightColors: ThemeColors = {
   primary: '#17d08c',
   background: '#FFFFFF',
   text: '#020617',
@@ -20,11 +19,31 @@ const themeColors: ThemeColors = {
   red: '#EF4444',
 };
 
+const darkColors: ThemeColors = {
+  primary: '#17d08c',
+  background: '#020617',
+  text: '#F8FAFC',
+  white: '#020617',
+  darkBlue: '#1E3A8A',
+  gray: '#94A3B8',
+  lightGray: '#0F172A',
+  green: '#17d08c',
+  red: '#EF4444',
+};
+
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [isDark, setIsDark] = useState(false);
+
+  const toggleTheme = () => {
+    setIsDark(!isDark);
+  };
+
   const contextValue: ThemeContextType = {
-    colors: themeColors,
+    colors: isDark ? darkColors : lightColors,
+    isDark,
+    toggleTheme,
   };
 
   return (
@@ -40,4 +59,12 @@ export const useColors = (): ThemeColors => {
     throw new Error('useColors must be used within a ThemeProvider');
   }
   return context.colors;
+};
+
+export const useTheme = () => {
+  const context = useContext(ThemeContext);
+  if (!context) {
+    throw new Error('useTheme must be used within a ThemeProvider');
+  }
+  return context;
 };

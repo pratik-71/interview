@@ -94,7 +94,7 @@ export default function WelcomeScreen({ onNext, onSignIn }: { onNext: () => void
         <View style={styles.footer}>
           <TouchableOpacity
             style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-            onPress={onNext}
+            onPress={onSignIn}
             activeOpacity={0.9}
           >
             <Text style={styles.primaryBtnText}>Start Your Journey</Text>
@@ -149,11 +149,16 @@ const styles = StyleSheet.create({
     width: 140,
     height: 140,
     marginBottom: 24,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 40,
+    padding: 15,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.15,
     shadowRadius: 24,
     elevation: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   logo: {
     width: '100%',
